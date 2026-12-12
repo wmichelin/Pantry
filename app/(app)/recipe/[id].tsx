@@ -1,3 +1,4 @@
+import { colors, serif } from "../../../components/theme";
 import { useEffect, useState } from "react";
 import {
   View,
@@ -12,7 +13,8 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth-context";
-import { showError, throwOnError } from "../../../lib/db";
+import { LoadError } from "../../../components/LoadError";
+import { errorMessage, showError, throwOnError } from "../../../lib/db";
 import { formatQuantity } from "../../../lib/format-quantity";
 import TagEditor from "../../../components/TagEditor";
 import { recipeAPI, stagingRecipeManagementAPIOrigin } from "../../../lib/recipe-api";
@@ -45,6 +47,7 @@ export default function RecipeDetailScreen() {
   const { user, session } = useAuth();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [queued, setQueued] = useState(false);
@@ -59,6 +62,8 @@ export default function RecipeDetailScreen() {
   }, [id, session?.access_token]);
 
   const loadRecipe = async () => {
+    setLoadError("");
+    setLoading(true);
     try {
       const apiURL = stagingRecipeManagementAPIOrigin();
       if (apiURL) {
@@ -89,6 +94,7 @@ export default function RecipeDetailScreen() {
       ]);
 
       if (rRes.error) throw rRes.error;
+      if (iRes.error) throw iRes.error;
       setRecipe(rRes.data);
       const queueURL = stagingQueueAPIOrigin();
       const [qRes, tRes] = await Promise.all([
@@ -103,6 +109,8 @@ export default function RecipeDetailScreen() {
           .select("tags")
           .eq("household_id", rRes.data.household_id),
       ]);
+      if (qRes.error) throw qRes.error;
+      if (tRes.error) throw tRes.error;
       setQueued(!!qRes.data);
       setQueueChecked(true);
       if (tRes.data) {
@@ -110,7 +118,7 @@ export default function RecipeDetailScreen() {
       }
       if (iRes.data) setIngredients(iRes.data);
     } catch (err) {
-      showError("Couldn't load recipe", err);
+      setLoadError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -124,8 +132,8 @@ export default function RecipeDetailScreen() {
         if (!session?.access_token) throw new Error("A valid Pantry session is required.");
         await recipeAPI(apiURL, session.access_token).delete(id!);
       } else {
-        throwOnError(await supabase.from("recipe_ingredients").delete().eq("recipe_id", id));
-        throwOnError(await supabase.from("recipes").delete().eq("id", id));
+        // ON DELETE CASCADE keeps recipe and ingredients together if the delete fails.
+        throwOnError(await supabase.from("recipes").delete().eq("id", id).select("id").single());
       }
       router.replace({ pathname: "/(app)/household", params: { id: recipe.household_id } });
     } catch (err) {
@@ -199,6 +207,8 @@ export default function RecipeDetailScreen() {
     );
   }
 
+  if (loadError) return <LoadError title="Couldn’t load this recipe" message={loadError} retry={loadRecipe} />;
+
   if (!recipe) {
     return (
       <View style={styles.center}>
@@ -235,21 +245,21 @@ export default function RecipeDetailScreen() {
 
       <Text style={styles.title}>{recipe.title}</Text>
 
-      {recipe.source_url && (
-        <Pressable onPress={() => Linking.openURL(recipe.source_url!)}>
+      {recipe.source_url && /^https?:\/\//i.test(recipe.source_url) && (
+        <Pressable onPress={() => Linking.openURL(recipe.source_url!).catch(err => showError("Couldn’t open link", err))}>
           <Text style={styles.sourceLink}>View original recipe ↗</Text>
         </Pressable>
       )}
 
-      {(recipe.servings || recipe.prep_time_minutes || recipe.cook_time_minutes) && (
+      {!!(recipe.servings || recipe.prep_time_minutes || recipe.cook_time_minutes) && (
         <View style={styles.metaRow}>
-          {recipe.servings && (
+          {!!recipe.servings && (
             <Text style={styles.meta}>🍽 {recipe.servings} servings</Text>
           )}
-          {recipe.prep_time_minutes && (
+          {!!recipe.prep_time_minutes && (
             <Text style={styles.meta}>⏱ {recipe.prep_time_minutes}m prep</Text>
           )}
-          {recipe.cook_time_minutes && (
+          {!!recipe.cook_time_minutes && (
             <Text style={styles.meta}>🔥 {recipe.cook_time_minutes}m cook</Text>
           )}
         </View>
@@ -370,6 +380,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   content: {
+    maxWidth: 760, alignSelf: "center", width: "100%",
     paddingBottom: 48,
   },
   image: {
@@ -379,14 +390,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 26,
+    fontSize: 30, fontFamily: serif, color: colors.ink, marginTop: 14,
     fontWeight: "700",
     marginBottom: 12,
     paddingHorizontal: 24,
   },
   sourceLink: {
     fontSize: 14,
-    color: "#2f95dc",
+    color: colors.green,
     paddingHorizontal: 24,
     marginBottom: 12,
   },
@@ -422,7 +433,7 @@ const styles = StyleSheet.create({
   },
   editTagsLink: {
     fontSize: 12,
-    color: "#2f95dc",
+    color: colors.green,
     fontWeight: "600",
     marginLeft: 8,
     marginTop: 2,
@@ -437,7 +448,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   saveTagsButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 6,
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -455,30 +466,30 @@ const styles = StyleSheet.create({
     color: "#999",
   },
   tag: {
-    backgroundColor: "#f0f7ff",
+    backgroundColor: colors.mint,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   tagText: {
     fontSize: 12,
-    color: "#2f95dc",
+    color: colors.green,
     fontWeight: "600",
   },
   queueButton: {
     marginHorizontal: 24,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#34c759",
+    borderColor: colors.green,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: "center",
   },
   queueButtonActive: {
-    backgroundColor: "#34c759",
+    backgroundColor: colors.green,
   },
   queueButtonText: {
-    color: "#34c759",
+    color: colors.green,
     fontWeight: "600",
     fontSize: 15,
   },
@@ -505,12 +516,12 @@ const styles = StyleSheet.create({
   },
   bullet: {
     fontSize: 16,
-    color: "#2f95dc",
+    color: colors.green,
     marginTop: 2,
   },
   stepNumber: {
     fontSize: 15,
-    color: "#2f95dc",
+    color: colors.green,
     fontWeight: "600",
     marginTop: 2,
     minWidth: 20,
@@ -525,7 +536,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   deleteText: {
-    color: "#ff3b30",
+    color: colors.danger,
     fontSize: 14,
   },
   confirmRow: {

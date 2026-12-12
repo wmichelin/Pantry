@@ -1,3 +1,5 @@
+import { colors } from "../../components/theme";
+import { showMessage } from "../../lib/db";
 import { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -5,7 +7,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -36,9 +37,9 @@ export default function ImportRecipeScreen() {
     if (!trimmed) return;
     // Avoid wasting a scrape call on plain text / typos.
     try {
-      new URL(trimmed);
+      if (!["http:", "https:"].includes(new URL(trimmed).protocol)) throw new Error();
     } catch {
-      Alert.alert("Invalid URL", "Enter a full link starting with http:// or https://.");
+      showMessage("Invalid URL", "Enter a full link starting with http:// or https://.");
       return;
     }
     requestPending.current = true;
@@ -67,14 +68,14 @@ export default function ImportRecipeScreen() {
     setLoading(false);
 
     if (error || !data || data.error) {
-      Alert.alert("Import failed", error?.message ?? data?.error ?? "Could not scrape that URL.");
+      showMessage("Import failed", error?.message ?? data?.error ?? "Could not scrape that URL.");
       return;
     }
 
     if (data.type === "board") {
       const recipes: ScrapedRecipe[] = data.recipes ?? [];
       if (recipes.length === 0) {
-        Alert.alert("Nothing found", "No recipes could be extracted from that board. Pinterest may have blocked the request.");
+        showMessage("Nothing found", "No recipes could be extracted from that board. Pinterest may have blocked the request.");
         return;
       }
       router.push({
@@ -87,7 +88,7 @@ export default function ImportRecipeScreen() {
     } else {
       const recipe: ScrapedRecipe | undefined = data.recipe;
       if (!recipe) {
-        Alert.alert("Nothing found", "No recipe could be extracted from that URL.");
+        showMessage("Nothing found", "No recipe could be extracted from that URL.");
         return;
       }
       router.push({
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   button: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",

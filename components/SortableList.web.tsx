@@ -1,3 +1,4 @@
+import { colors } from "./theme";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { insertionIndexFromY, moveItemBefore } from "../lib/sortable-reorder";
@@ -385,7 +386,7 @@ export function SortableList<T>({
                   right: 0,
                   top: 0,
                   height: 3,
-                  backgroundColor: "#2f95dc",
+                  backgroundColor: colors.green,
                   pointerEvents: "none",
                   zIndex: 2,
                 }}
@@ -399,7 +400,7 @@ export function SortableList<T>({
                   right: 0,
                   bottom: 0,
                   height: 3,
-                  backgroundColor: "#2f95dc",
+                  backgroundColor: colors.green,
                   pointerEvents: "none",
                   zIndex: 2,
                 }}

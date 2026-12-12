@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { useState } from "react";
 import {
   View,
@@ -5,12 +6,11 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
 import { supabase } from "../../lib/supabase";
-import { showError } from "../../lib/db";
+import { showError, showMessage } from "../../lib/db";
 import { joinHousehold, stagingAPIOrigin } from "../../lib/pantry-api";
 
 export default function JoinHouseholdScreen() {
@@ -37,7 +37,7 @@ export default function JoinHouseholdScreen() {
         );
         setLoading(false);
         if (household.already_member) {
-          Alert.alert("Already a member", "You're already in this household.");
+          showMessage("Already a member", "You're already in this household.");
           return;
         }
         router.replace({
@@ -46,7 +46,7 @@ export default function JoinHouseholdScreen() {
         });
       } catch (error) {
         setLoading(false);
-        Alert.alert("Error", error instanceof Error ? error.message : "Could not join household.");
+        showMessage("Error", error instanceof Error ? error.message : "Could not join household.");
       }
       return;
     }
@@ -67,7 +67,7 @@ export default function JoinHouseholdScreen() {
 
     if (!household) {
       setLoading(false);
-      Alert.alert("Not Found", "No household found with that invite code.");
+      showMessage("Not Found", "No household found with that invite code.");
       return;
     }
 
@@ -84,9 +84,9 @@ export default function JoinHouseholdScreen() {
 
     if (joinError) {
       if (joinError.code === "23505") {
-        Alert.alert("Already a member", "You're already in this household.");
+        showMessage("Already a member", "You're already in this household.");
       } else {
-        Alert.alert("Error", joinError.message);
+        showMessage("Error", joinError.message);
       }
       return;
     }
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   button: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",

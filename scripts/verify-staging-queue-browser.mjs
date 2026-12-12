@@ -25,7 +25,7 @@ try {
   await browser.until("!!document.querySelector('input[placeholder=\"Search by title or ingredient…\"]')");
   await browser.fill('input[placeholder="Search by title or ingredient…"]', 'Queue Browser');
   await browser.until("document.body.innerText.includes('Queue Browser Recipe')");
-  await browser.click('○');
+  await browser.evaluate(`document.querySelector('[aria-label="Add to this week, Queue Browser Recipe"]').click()`);
   await waitCall('AddQueueRecipe');
   await browser.navigate('/recipe/' + id);
   await browser.until("document.body.innerText.includes('✓ In queue')");

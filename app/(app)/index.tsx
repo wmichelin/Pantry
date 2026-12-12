@@ -1,3 +1,4 @@
+import { colors, serif } from "../../components/theme";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
@@ -137,12 +138,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   container: {
-    flex: 1,
+    flex: 1, width: "100%", alignSelf: "center", maxWidth: 460,
     justifyContent: "center",
     padding: 24,
-    backgroundColor: "#fff",
+    backgroundColor: colors.paper,
   },
   heading: {
+    fontFamily: serif, color: colors.ink,
     fontSize: 28,
     fontWeight: "700",
     textAlign: "center",
@@ -155,7 +157,7 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   button: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
   secondaryButton: {
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#2f95dc",
+    borderColor: colors.green,
   },
   buttonText: {
     color: "#fff",
@@ -172,7 +174,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   secondaryButtonText: {
-    color: "#2f95dc",
+    color: colors.green,
   },
   signOut: {
     marginTop: 32,

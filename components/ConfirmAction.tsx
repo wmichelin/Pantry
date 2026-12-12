@@ -23,7 +23,7 @@ export function ConfirmAction({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={() => !busy && onCancel()}
+      onRequestClose={() => { if (!busy) onCancel(); }}
     >
       <View style={styles.overlay}>
         <View style={styles.card}>

@@ -1,141 +1,50 @@
+import { showError } from "../../lib/db";
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { Platform } from "react-native";
+import * as Linking from "expo-linking";
 import { supabase } from "../../lib/supabase";
+import { useAuth } from "../../lib/auth-context";
+import { AuthField, AuthForm } from "../../components/AuthForm";
 
 export default function ResetPasswordScreen() {
-  const router = useRouter();
-  const { access_token, refresh_token } = useLocalSearchParams<{
-    access_token: string;
-    refresh_token: string;
-  }>();
+  const { session } = useAuth();
+  const link = Linking.useLinkingURL();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const [acceptedLink, setAcceptedLink] = useState<string | null>(null);
 
-  const handleReset = async () => {
-    if (!password || !confirm) return;
-    if (password !== confirm) {
-      Alert.alert("Mismatch", "Passwords don't match.");
-      return;
-    }
-    if (password.length < 6) {
-      Alert.alert("Too short", "Password must be at least 6 characters.");
-      return;
-    }
+  const reset = async () => {
+    if (password.length < 6) throw new Error("Use at least six characters.");
+    if (password !== confirm) throw new Error("Passwords don’t match.");
 
-    setLoading(true);
-
-    // Native: tokens passed as params, establish session before updating.
-    // Web: session already established via PKCE exchange in detectSessionInUrl.
-    if (access_token && refresh_token) {
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token,
-        refresh_token,
-      });
-      if (sessionError) {
-        setLoading(false);
-        Alert.alert("Session error", sessionError.message);
-        return;
+    // Native links carry tokens in the fragment. Keep them out of route parameters.
+    if (Platform.OS !== "web" && (!session || !link || acceptedLink !== link)) {
+      const params = new URLSearchParams(link?.split("#")[1] ?? "");
+      const access_token = params.get("access_token");
+      const refresh_token = params.get("refresh_token");
+      if (!link || params.get("type") !== "recovery" || !access_token || !refresh_token) {
+        throw new Error("Open a new reset link from your email to continue.");
       }
+      const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+      if (error) throw error;
+      setAcceptedLink(link);
     }
 
     const { error } = await supabase.auth.updateUser({ password });
-
-    // Sign out immediately so the (auth) layout doesn't redirect to /(app).
-    await supabase.auth.signOut();
-    setLoading(false);
-
-    if (error) {
-      Alert.alert("Error", error.message);
-    } else {
-      Alert.alert("Password updated", "You can now sign in with your new password.", [
-        { text: "OK", onPress: () => router.replace("/(auth)/login") },
-      ]);
-    }
+    if (error) throw error;
+    setUpdated(true);
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) showError("Password updated, but couldn’t sign out", signOutError);
   };
 
+  if (updated) return <AuthForm title="Password updated" description={session ? "You’re still signed in. Sign out from your household settings." : "You can now sign in with your new password."} />;
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <Text style={styles.title}>New Password</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="New password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        textContentType="newPassword"
-        autoFocus
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Confirm new password"
-        value={confirm}
-        onChangeText={setConfirm}
-        secureTextEntry
-        textContentType="newPassword"
-      />
-
-      <Pressable
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleReset}
-        disabled={loading}
-      >
-        <Text style={styles.buttonText}>
-          {loading ? "Updating..." : "Update Password"}
-        </Text>
-      </Pressable>
-    </KeyboardAvoidingView>
+    <AuthForm title="New password" onSubmit={reset} submitLabel="Update Password">
+      <AuthField label="New password" value={password} onChangeText={setPassword}
+        secureTextEntry textContentType="newPassword" autoFocus />
+      <AuthField label="Confirm new password" value={confirm} onChangeText={setConfirm}
+        secureTextEntry textContentType="newPassword" />
+    </AuthForm>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 24,
-    backgroundColor: "#fff",
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    marginBottom: 28,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 14,
-    fontSize: 16,
-    marginBottom: 12,
-    backgroundColor: "#fafafa",
-  },
-  button: {
-    backgroundColor: "#2f95dc",
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-});

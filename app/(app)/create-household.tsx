@@ -1,3 +1,5 @@
+import { colors } from "../../components/theme";
+import { showMessage } from "../../lib/db";
 import { useState } from "react";
 import {
   View,
@@ -5,7 +7,6 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
@@ -50,7 +51,7 @@ export default function CreateHouseholdScreen() {
         });
       } catch (error) {
         setLoading(false);
-        Alert.alert("Error", error instanceof Error ? error.message : "Could not create household.");
+        showMessage("Error", error instanceof Error ? error.message : "Could not create household.");
       }
       return;
     }
@@ -65,7 +66,7 @@ export default function CreateHouseholdScreen() {
 
     if (hError) {
       setLoading(false);
-      Alert.alert("Error", hError.message);
+      showMessage("Error", hError.message);
       return;
     }
 
@@ -79,7 +80,7 @@ export default function CreateHouseholdScreen() {
     setLoading(false);
 
     if (mError) {
-      Alert.alert("Error", mError.message);
+      showMessage("Error", mError.message);
       return;
     }
 
@@ -134,7 +135,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fafafa",
   },
   button: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",

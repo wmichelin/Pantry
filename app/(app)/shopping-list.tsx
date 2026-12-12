@@ -1,4 +1,9 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { LoadError } from "../../components/LoadError";
+import { catalogOrder } from "../../lib/shopping-order";
+import Feather from "@expo/vector-icons/Feather";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors } from "../../components/theme";
+import { useEffect, useState, useCallback, useRef, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -7,7 +12,6 @@ import {
   Pressable,
   Modal,
   Share,
-  Alert,
   Platform,
   TextInput,
 } from "react-native";
@@ -18,7 +22,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth-context";
 import { shoppingChecksAPI, stagingShoppingChecksAPIOrigin } from "../../lib/shopping-api";
 import { shoppingListAPI, stagingShoppingListAPIOrigin, type ShoppingListView } from "../../lib/shopping-api";
-import { showError, throwOnError } from "../../lib/db";
+import { errorMessage, showError, throwOnError, showMessage } from "../../lib/db";
 import { formatShoppingList } from "../../lib/format-shopping-list";
 import { formatQuantity } from "../../lib/format-quantity";
 import {
@@ -94,10 +98,11 @@ export default function ShoppingListScreen() {
   const [items, setItems] = useState<ConsolidatedItem[]>([]);
   const [catalog, setCatalog] = useState<CatalogIngredient[]>([]);
   const [aisleOrder, setAisleOrder] = useState<IngredientCategory[]>([]);
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [newItemText, setNewItemText] = useState("");
   const [addingItem, setAddingItem] = useState(false);
-  const addInputRef = useRef<TextInput>(null);
+  const addInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [clearingWeek, setClearingWeek] = useState(false);
   const [clearWeekModalVisible, setClearWeekModalVisible] = useState(false);
   /** Session-only: flat until Sort by aisle, then section headers. */
@@ -107,8 +112,13 @@ export default function ShoppingListScreen() {
   const mobileDragUi = useMobileDragUi();
   const lastShoppingList = useRef<ShoppingListView | null>(null);
   const shoppingMutationPending = useRef(false);
+  // Different groceries can be checked in parallel. Structural changes wait
+  // until those writes finish so a rollback can't clobber a later check.
+  const pendingChecks = useRef(new Set<string>());
+  const busy = useCallback(() => shoppingMutationPending.current || pendingChecks.current.size > 0, []);
   const shoppingVersion = useRef(0);
   const acceptShoppingList = useCallback((list: ShoppingListView, keepGrouped = false) => {
+    setLoadError("");
     lastShoppingList.current = list;
     setItems(list.items); setCatalog(list.catalog); setAisleOrder(list.aisles);
     if (!keepGrouped) { setAisleGrouped(false); setSectionRows([]); }
@@ -117,8 +127,12 @@ export default function ShoppingListScreen() {
 
   // ── Load ────────────────────────────────────────────────────────────────────
   const loadList = useCallback(async (duringMutation = false) => {
-    if (!householdId) return;
-    if (stagingShoppingListAPIOrigin() && shoppingMutationPending.current && !duringMutation) return;
+    if (!householdId) {
+      setLoadError("Open the shopping list from your household.");
+      setLoading(false);
+      return;
+    }
+    if (busy() && !duringMutation) return;
     const version = ++shoppingVersion.current;
 
     try {
@@ -151,8 +165,8 @@ export default function ShoppingListScreen() {
       if (checksRes.error) throw checksRes.error;
       if (manualRes.error) throw manualRes.error;
 
-      setCatalog(catalogList);
-      setAisleOrder(aisles);
+      if (version !== shoppingVersion.current) return;
+      let nextCatalog = catalogList;
       const checkedNames = new Set((checksRes.data ?? []).map((c) => c.normalized_name));
       const queueData = queueRes.data ?? [];
       const manualItems = manualRes.data ?? [];
@@ -175,6 +189,7 @@ export default function ShoppingListScreen() {
           .eq("household_id", householdId),
       ]);
 
+      if (version !== shoppingVersion.current) return;
       if (ingredientsRes.error) throw ingredientsRes.error;
       if (metaRes.error) throw metaRes.error;
 
@@ -278,35 +293,40 @@ export default function ShoppingListScreen() {
           display_name: titleCaseIngredient(name),
           sort_order: maxOrder + (i + 1) * 10,
         }));
-        const { data: newMeta, error: upsertError } = await supabase
+        const { error: upsertError } = await supabase
           .from("ingredient_metadata")
-          .upsert(inserts, { onConflict: "household_id,normalized_name", ignoreDuplicates: true })
-          .select("id, normalized_name, display_name, sort_order, category");
+          .upsert(inserts, { onConflict: "household_id,normalized_name", ignoreDuplicates: true });
         if (upsertError) throw upsertError;
-        for (const m of newMeta ?? []) {
-          for (const item of grouped.values()) {
-            if (item.normalizedName !== m.normalized_name) continue;
-            item.metadataId = m.id;
-            item.displayName = m.display_name;
-            item.category = coerceIngredientCategory(m.category);
-            if (!isStandaloneManual(item)) {
-              item.sortOrder = m.sort_order;
-            }
-          }
+        // Another household member may have won the insert. Read back all IDs.
+        nextCatalog = await listCatalogIngredients(householdId);
+        const byName = new Map(nextCatalog.map(m => [m.normalized_name, m]));
+        for (const item of grouped.values()) {
+          if (item.metadataId) continue;
+          const m = byName.get(item.normalizedName);
+          if (!m) continue;
+          item.metadataId = m.id;
+          item.displayName = m.display_name;
+          item.category = m.category;
+          if (!isStandaloneManual(item)) item.sortOrder = m.sort_order;
         }
-        setCatalog(await listCatalogIngredients(householdId));
       }
 
+      if (version !== shoppingVersion.current) return;
+      setLoadError("");
+      setCatalog(nextCatalog);
+      setAisleOrder(aisles);
       const sorted = [...grouped.values()].sort((a, b) => a.sortOrder - b.sortOrder);
       setItems(sorted);
       setAisleGrouped(false);
       setSectionRows([]);
     } catch (err) {
-      showError("Couldn't load the shopping list", err);
+      if (version !== shoppingVersion.current) return;
+      if (lastShoppingList.current) showError("Couldn’t refresh the shopping list", err);
+      else setLoadError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (version === shoppingVersion.current) setLoading(false);
     }
-  }, [householdId, session?.access_token, acceptShoppingList]);
+  }, [householdId, session?.access_token, acceptShoppingList, busy]);
 
   useFocusEffect(
     useCallback(() => {
@@ -341,7 +361,7 @@ export default function ShoppingListScreen() {
         typeof navigator.share !== "function"
       ) {
         await navigator.clipboard.writeText(message);
-        Alert.alert("Copied", "Shopping list copied to clipboard.");
+        showMessage("Copied", "Shopping list copied to clipboard.");
         return;
       }
       await Share.share({ message, title: "Shopping List" });
@@ -358,8 +378,9 @@ export default function ShoppingListScreen() {
   // ── Check-off ───────────────────────────────────────────────────────────────
   const toggleCheck = async (item: ConsolidatedItem) => {
     const fullList = !!stagingShoppingListAPIOrigin();
-    if (fullList && shoppingMutationPending.current) return;
-    if (fullList) { shoppingMutationPending.current = true; shoppingVersion.current++; }
+    if (shoppingMutationPending.current || pendingChecks.current.has(item.listKey)) return;
+    pendingChecks.current.add(item.listKey);
+    shoppingVersion.current++;
     const nowChecked = !item.checked;
     const checkKey = checkKeyFor(item);
     setItems((prev) =>
@@ -392,14 +413,15 @@ export default function ShoppingListScreen() {
         prev.map((i) => (i.listKey === item.listKey ? { ...i, checked: !nowChecked } : i))
       );
       showError("Couldn't update item", error);
-    } finally { if (fullList) shoppingMutationPending.current = false; }
+    } finally { pendingChecks.current.delete(item.listKey); }
   };
 
   // ── Clear checks ────────────────────────────────────────────────────────────
   const clearChecks = async () => {
     const fullList = !!stagingShoppingListAPIOrigin();
-    if (fullList && shoppingMutationPending.current) return;
-    if (fullList) { shoppingMutationPending.current = true; shoppingVersion.current++; }
+    if (busy()) return;
+    shoppingMutationPending.current = true;
+    shoppingVersion.current++;
     const previous = items;
     setItems((prev) => prev.map((i) => ({ ...i, checked: false })));
     try {
@@ -414,15 +436,16 @@ export default function ShoppingListScreen() {
     } catch (error) {
       setItems(previous); // revert
       showError("Couldn't clear checks", error);
-    } finally { if (fullList) shoppingMutationPending.current = false; }
+    } finally { shoppingMutationPending.current = false; }
   };
 
   /** Only invoked from the confirmation modal — never call directly from UI. */
   const clearWeekAfterConfirm = async () => {
     if (!householdId) return;
     const fullList = !!stagingShoppingListAPIOrigin();
-    if (fullList && shoppingMutationPending.current) return;
-    if (fullList) { shoppingMutationPending.current = true; shoppingVersion.current++; }
+    if (busy()) return;
+    shoppingMutationPending.current = true;
+    shoppingVersion.current++;
     setClearingWeek(true);
     try {
       const shoppingURL = stagingShoppingChecksAPIOrigin();
@@ -443,7 +466,7 @@ export default function ShoppingListScreen() {
       showError("Couldn't clear the week", err);
     } finally {
       setClearingWeek(false);
-      if (fullList) shoppingMutationPending.current = false;
+      shoppingMutationPending.current = false;
     }
   };
 
@@ -451,25 +474,25 @@ export default function ShoppingListScreen() {
   const addManualItem = async (nameOverride?: string) => {
     const rawName = (nameOverride ?? newItemText).trim();
     const key = normalizeIngredient(rawName);
-    if (!key || !householdId || addingItem || shoppingMutationPending.current) return;
+    if (!key || !householdId || addingItem || busy()) return;
     if (key.endsWith(":")) return;
 
     // Clear immediately so select → add feels like one action, not fill-then-clear.
     setNewItemText("");
     addInputRef.current?.focus();
     setAddingItem(true);
+    shoppingMutationPending.current = true;
+    shoppingVersion.current++;
     try {
       const shoppingURL = stagingShoppingListAPIOrigin();
       if (shoppingURL) {
-        shoppingMutationPending.current = true;
-        shoppingVersion.current++;
         if (!session?.access_token) throw new Error("A valid Pantry session is required.");
         acceptShoppingList(await shoppingListAPI(shoppingURL, session.access_token).add(householdId, rawName));
         return;
       }
       const catalogRow = await ensureCatalogIngredient(householdId, rawName);
       if (!catalogRow) {
-        setNewItemText(rawName);
+        setNewItemText(current => current || rawName);
         return;
       }
 
@@ -555,7 +578,7 @@ export default function ShoppingListScreen() {
         );
       });
     } catch (err) {
-      setNewItemText(rawName);
+      setNewItemText(current => current || rawName);
       showError("Couldn't add item", err);
     } finally {
       setAddingItem(false);
@@ -567,12 +590,11 @@ export default function ShoppingListScreen() {
 
   // ── Remove manual item ──────────────────────────────────────────────────────
   const removeManualItem = async (item: ConsolidatedItem) => {
-    if (!item.isManual || !item.manualItemId) return;
+    if (!item.isManual || !item.manualItemId || busy()) return;
+    shoppingMutationPending.current = true;
+    shoppingVersion.current++;
     const shoppingURL = stagingShoppingListAPIOrigin();
     if (shoppingURL) {
-      if (shoppingMutationPending.current) return;
-      shoppingMutationPending.current = true;
-      shoppingVersion.current++;
       try {
         if (!session?.access_token) throw new Error("A valid Pantry session is required.");
         acceptShoppingList(await shoppingListAPI(shoppingURL, session.access_token).remove(householdId!, item.manualItemId), aisleGrouped);
@@ -598,13 +620,14 @@ export default function ShoppingListScreen() {
         )
       );
     }
-    const { error } = await supabase
-      .from("shopping_list_manual_items")
-      .delete()
-      .eq("id", item.manualItemId);
-    if (error) {
+    try {
+      throwOnError(await supabase.from("shopping_list_manual_items").delete()
+        .eq("household_id", householdId).eq("id", item.manualItemId).select("id").single());
+    } catch (error) {
       setItems(previous);
       showError("Couldn't remove item", error);
+    } finally {
+      shoppingMutationPending.current = false;
     }
   };
 
@@ -636,61 +659,47 @@ export default function ShoppingListScreen() {
       sortOrder: (i + 1) * 10,
     }));
 
-    const metaUpdates = withOrder
-      .filter((item) => !!item.metadataId)
-      .map((item) => ({
-        id: item.metadataId,
-        household_id: householdId,
-        normalized_name: item.normalizedName,
-        display_name: item.displayName,
-        sort_order: item.sortOrder,
-        category: item.category,
-      }));
-
-    const manualUpdates = withOrder.filter(
-      (item) => isStandaloneManual(item) && !!item.manualItemId
-    );
-
-    if (metaUpdates.length > 0) {
-      const { error } = await supabase
-        .from("ingredient_metadata")
-        .upsert(metaUpdates, { onConflict: "id" });
-      if (error) {
-        showError("Couldn't save the order", error);
-        return;
+    const metadata = catalogOrder(withOrder);
+    shoppingMutationPending.current = true;
+    shoppingVersion.current++;
+    try {
+      if (metadata.length) {
+        throwOnError(await supabase.from("ingredient_metadata").upsert(
+          metadata.map(item => ({
+            id: item.metadataId,
+            household_id: householdId,
+            normalized_name: item.normalizedName,
+            display_name: item.displayName,
+            sort_order: item.sortOrder,
+            category: item.category,
+          })), { onConflict: "id" }
+        ));
       }
-    }
-
-    for (const item of manualUpdates) {
-      const { error } = await supabase
-        .from("shopping_list_manual_items")
-        .update({ sort_order: item.sortOrder })
-        .eq("id", item.manualItemId!);
-      if (error) {
-        showError("Couldn't save the order", error);
-        return;
+      for (const item of withOrder) {
+        if (!isStandaloneManual(item) || !item.manualItemId) continue;
+        throwOnError(await supabase.from("shopping_list_manual_items")
+          .update({ sort_order: item.sortOrder }).eq("id", item.manualItemId).eq("household_id", householdId));
       }
+      const byId = new Map(metadata.map(i => [i.metadataId, i.category]));
+      setItems(withOrder.map(i => ({ ...i, category: byId.get(i.metadataId) ?? i.category })));
+      setCatalog(prev => prev.map(c => ({ ...c, category: byId.get(c.id) ?? c.category })));
+    } catch (error) {
+      showError("Couldn't save the order", error);
+      await loadList(true);
+    } finally {
+      shoppingMutationPending.current = false;
     }
-
-    setItems(withOrder);
-    setCatalog((prev) => {
-      const byId = new Map(withOrder.map((i) => [i.metadataId, i.category]));
-      return prev.map((c) => {
-        const next = byId.get(c.id);
-        return next && next !== c.category ? { ...c, category: next } : c;
-      });
-    });
   }, [householdId, session?.access_token, acceptShoppingList, loadList]);
 
   const sortByAisle = useCallback(() => {
-    if (items.length === 0 || shoppingMutationPending.current) return;
+    if (items.length === 0 || busy()) return;
     const ordered = sortShoppingListByAisle(items, aisleOrder);
     const rows = buildAisleSectionRows(ordered, aisleOrder);
     setItems(ordered);
     setSectionRows(rows);
     setAisleGrouped(true);
     void saveOrder(ordered, true);
-  }, [items, aisleOrder, saveOrder]);
+  }, [items, aisleOrder, saveOrder, busy]);
 
   // ── Header buttons ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -698,48 +707,34 @@ export default function ShoppingListScreen() {
       headerLeft: () => (
         <Pressable
           onPress={() => {
-            if (householdId) {
-              router.replace({ pathname: "/(app)/household", params: { id: householdId } });
-              return;
-            }
             if (router.canGoBack()) router.back();
+            else router.replace({ pathname: "/(app)/household", params: { id: householdId } });
           }}
-          style={{ paddingHorizontal: 16, paddingVertical: 8 }}
+          style={{ paddingHorizontal: 12, paddingVertical: 10 }}
           accessibilityRole="button"
           accessibilityLabel="Back to household"
         >
-          <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
+          <Text style={{ color: colors.green, fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
         </Pressable>
       ),
       headerRight: () => (
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          {items.length > 0 && (
-            <Pressable onPress={sortByAisle} style={{ paddingHorizontal: 10 }}>
-              <Text style={{ color: "#2f95dc", fontSize: 15, fontWeight: "600" }}>
-                Sort by aisle
-              </Text>
-            </Pressable>
-          )}
-          {items.length > 0 && (
-            <Pressable onPress={shareList} style={{ paddingHorizontal: 12 }}>
-              <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>
-                Share
-              </Text>
-            </Pressable>
-          )}
-        </View>
+        items.length > 0 && !loadError ? (
+          <Pressable onPress={shareList} style={{ padding: 12 }} accessibilityRole="button" accessibilityLabel="Share shopping list">
+            <Feather name="share" size={20} color={colors.pine} />
+          </Pressable>
+        ) : null
       ),
     });
-  }, [items, shareList, sortByAisle, householdId, navigation, router]);
+  }, [items.length, shareList, loadError, householdId, navigation, router]);
 
   const handleReorder = (data: ConsolidatedItem[]) => {
-    if (shoppingMutationPending.current) return;
+    if (busy()) return;
     setItems(data);
     void saveOrder(data);
   };
 
   const handleSectionReorder = (rows: ShoppingSectionRow[]) => {
-    if (shoppingMutationPending.current) return;
+    if (busy()) return;
     const { items: nextItems, rows: nextRows } = normalizeAisleRows(
       rows,
       aisleOrder
@@ -809,9 +804,8 @@ export default function ShoppingListScreen() {
 
     const checkbox = (
       <View style={styles.checkbox}>
-        <Text style={[styles.checkboxIcon, item.checked && styles.checkboxIconChecked]}>
-          {item.checked ? "●" : "○"}
-        </Text>
+        <Feather name={item.checked ? "check-circle" : "circle"} size={22}
+          color={item.checked ? colors.green : "#80958c"} />
       </View>
     );
 
@@ -907,7 +901,7 @@ export default function ShoppingListScreen() {
     </Pressable>
   );
 
-  const hasChecked = items.some((i) => i.checked);
+  const checkedCount = items.filter(i => i.checked).length;
 
   // ── Loading / empty ─────────────────────────────────────────────────────────
   if (loading) {
@@ -918,9 +912,25 @@ export default function ShoppingListScreen() {
     );
   }
 
+  if (loadError) return <LoadError title="Couldn’t load the list" message={loadError}
+    retry={() => { setLoading(true); void loadList(); }} />;
+
   return (
-    <>
+    <SafeAreaView edges={["left", "right", "bottom"]} style={{ flex: 1, backgroundColor: colors.paper }}>
       <View style={styles.container}>
+        {items.length > 0 && (
+          <View style={styles.summary}>
+            <View style={styles.between}>
+              <Text style={styles.progressLabel}>{checkedCount} of {items.length} checked</Text>
+              <Pressable accessibilityRole="button" onPress={sortByAisle} hitSlop={8}>
+                <Text style={styles.sort}>Sort by aisle</Text>
+              </Pressable>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.progress, { width: `${100 * checkedCount / items.length}%` }]} />
+            </View>
+          </View>
+        )}
         {renderAddRow()}
         {items.length > 0 && (
           <View style={styles.clearActionsRow}>
@@ -930,12 +940,12 @@ export default function ShoppingListScreen() {
               style={clearingWeek && styles.clearActionDisabled}
             >
               {clearingWeek ? (
-                <ActivityIndicator size="small" color="#ff3b30" />
+                <ActivityIndicator size="small" color={colors.danger} />
               ) : (
                 <Text style={styles.clearActionText}>Clear week</Text>
               )}
             </Pressable>
-            {hasChecked && (
+            {checkedCount > 0 && (
               <Pressable onPress={clearChecks}>
                 <Text style={styles.clearActionText}>Clear checks</Text>
               </Pressable>
@@ -945,7 +955,7 @@ export default function ShoppingListScreen() {
         {items.length === 0 ? (
           <>
             <Text style={styles.emptyText}>
-              No items yet. Add something below, or queue recipes from the week queue.
+              No items yet. Add groceries above or plan a meal in your household.
             </Text>
             {renderEditAislesLink()}
           </>
@@ -977,7 +987,7 @@ export default function ShoppingListScreen() {
         visible={clearWeekModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => !clearingWeek && setClearWeekModalVisible(false)}
+        onRequestClose={() => { if (!clearingWeek) setClearWeekModalVisible(false); }}
       >
         <Pressable
           style={styles.confirmModalOverlay}
@@ -1012,7 +1022,7 @@ export default function ShoppingListScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -1020,7 +1030,13 @@ export default function ShoppingListScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1, backgroundColor: "white", width: "100%", maxWidth: 780, alignSelf: "center" },
+  summary: { paddingHorizontal: 18, paddingVertical: 14, backgroundColor: colors.paper },
+  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  progressLabel: { fontSize: 17, fontWeight: "700", color: colors.ink },
+  sort: { fontSize: 15, fontWeight: "600", color: colors.green },
+  track: { height: 7, backgroundColor: "#dce5dd", borderRadius: 4, marginTop: 14 },
+  progress: { height: 7, backgroundColor: colors.green, borderRadius: 4 },
   content: { paddingBottom: 48 },
   addRow: {
     flexDirection: "row",
@@ -1040,7 +1056,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   addButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -1055,11 +1071,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
     paddingBottom: 4,
-    minHeight: 28,
+    minHeight: 42,
   },
-  clearActionText: { fontSize: 13, color: "#ff3b30", fontWeight: "600" },
+  clearActionText: { fontSize: 13, color: colors.danger, fontWeight: "600" },
   clearActionDisabled: { opacity: 0.6 },
-  emptyText: { color: "#999", textAlign: "center", marginTop: 32, paddingHorizontal: 24 },
+  emptyText: { color: colors.muted, textAlign: "center", marginTop: 32, paddingHorizontal: 24 },
 
   confirmModalOverlay: {
     flex: 1,
@@ -1105,7 +1121,7 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   confirmModalDangerBtn: {
-    backgroundColor: "#ff3b30",
+    backgroundColor: colors.danger,
     minHeight: 44,
     justifyContent: "center",
   },
@@ -1117,6 +1133,7 @@ const styles = StyleSheet.create({
 
 
   itemRow: {
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "stretch",
     paddingHorizontal: 16,
@@ -1125,8 +1142,8 @@ const styles = StyleSheet.create({
     borderBottomColor: "#f2f2f2",
     backgroundColor: "#fff",
   },
-  itemRowChecked: { opacity: 0.45 },
-  itemRowActive: { backgroundColor: "#f0f7ff", elevation: 4 },
+  itemRowChecked: { backgroundColor: "#f5faf6" },
+  itemRowActive: { backgroundColor: colors.mint, elevation: 4 },
 
   itemMain: {
     flex: 1,
@@ -1140,13 +1157,11 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   checkbox: { paddingRight: 10, paddingTop: 0 },
-  checkboxIcon: { fontSize: 18, color: "#ccc" },
-  checkboxIconChecked: { color: "#34c759" },
 
   itemContent: { flex: 1, minWidth: 0 },
   itemName: { fontSize: 16, fontWeight: "600", color: "#222", marginBottom: 2 },
-  itemNameChecked: { textDecorationLine: "line-through", color: "#999" },
-  occurrence: { fontSize: 13, color: "#888", lineHeight: 18 },
+  itemNameChecked: { textDecorationLine: "line-through", color: colors.muted },
+  occurrence: { fontSize: 13, color: colors.muted, lineHeight: 18 },
   occurrenceChecked: { textDecorationLine: "line-through" },
 
   removeButton: {
@@ -1157,7 +1172,7 @@ const styles = StyleSheet.create({
   },
   removeButtonText: {
     fontSize: 16,
-    color: "#ff3b30",
+    color: colors.danger,
     fontWeight: "600",
   },
   dragHandle: {
@@ -1191,7 +1206,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   editAislesLinkText: {
-    color: "#2f95dc",
+    color: colors.green,
     fontSize: 15,
     fontWeight: "600",
   },

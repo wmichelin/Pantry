@@ -63,13 +63,14 @@ export async function ensureCatalogIngredient(
 
   let sort_order = opts?.sortOrder;
   if (sort_order == null) {
-    const { data: maxRow } = await supabase
+    const { data: maxRow, error: orderError } = await supabase
       .from("ingredient_metadata")
       .select("sort_order")
       .eq("household_id", householdId)
       .order("sort_order", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (orderError) throw orderError;
     sort_order = (maxRow?.sort_order ?? 0) + 10;
   }
 

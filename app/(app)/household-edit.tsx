@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { useState, useCallback, useEffect } from "react";
 import {
   View,
@@ -47,17 +48,14 @@ function HouseholdSettings({ id }: { id: string }) {
       headerLeft: () => (
         <Pressable
           onPress={() => {
-            if (id) {
-              router.replace({ pathname: "/(app)/household", params: { id } });
-              return;
-            }
             if (router.canGoBack()) router.back();
+            else router.replace({ pathname: "/(app)/household", params: { id } });
           }}
           style={{ paddingHorizontal: 16, paddingVertical: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Back to household"
         >
-          <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
+          <Text style={{ color: colors.green, fontSize: 16, fontWeight: "600" }}>‹ Back</Text>
         </Pressable>
       ),
     });
@@ -236,7 +234,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
   content: { padding: 24, paddingBottom: 48 },
   inviteBox: {
-    backgroundColor: "#f0f7ff",
+    backgroundColor: colors.mint,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",
@@ -252,7 +250,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: 4,
-    color: "#2f95dc",
+    color: colors.green,
     marginVertical: 4,
   },
   inviteHint: { fontSize: 12, color: "#999" },
@@ -294,7 +292,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fafafa",
   },
   storeAddButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -307,7 +305,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   aislesLinkText: {
-    color: "#2f95dc",
+    color: colors.green,
     fontSize: 16,
     fontWeight: "600",
   },

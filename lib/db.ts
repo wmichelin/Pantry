@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import type { PostgrestError } from "@supabase/supabase-js";
 
 /**
@@ -33,5 +33,10 @@ export function errorMessage(err: unknown): string {
 
 /** Show a user-facing alert for a caught error. */
 export function showError(title: string, err: unknown): void {
-  Alert.alert(title, errorMessage(err));
+  showMessage(title, errorMessage(err));
+}
+
+export function showMessage(title: string, message: string): void {
+  if (Platform.OS === "web") window.dispatchEvent(new CustomEvent("pantry:notice", { detail: { title, message } }));
+  else Alert.alert(title, message);
 }

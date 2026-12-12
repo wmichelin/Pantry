@@ -1,3 +1,4 @@
+import { colors } from "./theme";
 import { useState } from "react";
 import {
   View,
@@ -98,8 +99,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   pillSelected: {
-    backgroundColor: "#2f95dc",
-    borderColor: "#2f95dc",
+    backgroundColor: colors.green,
+    borderColor: colors.green,
   },
   pillText: {
     fontSize: 13,
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fafafa",
   },
   addButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,

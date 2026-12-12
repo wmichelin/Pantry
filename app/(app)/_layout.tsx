@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { Redirect, Stack } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
 import { ActivityIndicator, View } from "react-native";
@@ -18,11 +19,17 @@ export default function AppLayout() {
   }
 
   return (
-    <Stack>
+    <Stack screenOptions={{
+      headerTintColor: colors.pine,
+      headerStyle: { backgroundColor: colors.paper },
+      headerShadowVisible: false,
+      headerBackButtonDisplayMode: "minimal",
+      contentStyle: { backgroundColor: colors.paper },
+    }}>
       <Stack.Screen name="index" options={{ title: "Pantry" }} />
       <Stack.Screen name="create-household" options={{ title: "New Household" }} />
       <Stack.Screen name="join-household" options={{ title: "Join Household" }} />
-      <Stack.Screen name="household" options={{ title: "Household" }} />
+      <Stack.Screen name="household" options={{ title: "Household", headerShown: false }} />
       <Stack.Screen name="household-edit" options={{ title: "Edit Household" }} />
       <Stack.Screen name="edit-aisles" options={{ title: "Edit Aisles" }} />
       <Stack.Screen name="create-recipe" options={{ title: "New Recipe" }} />

@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -69,7 +70,7 @@ function HouseholdAisles({ householdId }: { householdId: string }) {
           accessibilityRole="button"
           accessibilityLabel="Back to household"
         >
-          <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>
+          <Text style={{ color: colors.green, fontSize: 16, fontWeight: "600" }}>
             ‹ Back
           </Text>
         </Pressable>
@@ -87,7 +88,7 @@ function HouseholdAisles({ householdId }: { householdId: string }) {
           accessibilityRole="button"
           accessibilityLabel="Shopping list"
         >
-          <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>
+          <Text style={{ color: colors.green, fontSize: 16, fontWeight: "600" }}>
             List ›
           </Text>
         </Pressable>
@@ -207,7 +208,7 @@ function HouseholdAisles({ householdId }: { householdId: string }) {
         <Text style={styles.title}>
           Aisle order ({aisleCategories.length})
         </Text>
-        {saving ? <ActivityIndicator size="small" color="#2f95dc" /> : null}
+        {saving ? <ActivityIndicator size="small" color={colors.green} /> : null}
       </View>
       <Text style={styles.hint}>
         Drag to match your store walk path. Delete moves ingredients to Other.
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   addButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     paddingHorizontal: 16,
     justifyContent: "center",
@@ -320,10 +321,10 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
     backgroundColor: "#fff",
   },
-  rowActive: { backgroundColor: "#f0f7ff" },
+  rowActive: { backgroundColor: colors.mint },
   dragHit: { flex: 1 },
   label: { flex: 1, fontSize: 16 },
   deleteBtn: { paddingHorizontal: 10, paddingVertical: 4 },
-  deleteText: { color: "#ff3b30", fontSize: 16, fontWeight: "600" },
+  deleteText: { color: colors.danger, fontSize: 16, fontWeight: "600" },
   otherBadge: { fontSize: 12, color: "#999", paddingHorizontal: 8 },
 });

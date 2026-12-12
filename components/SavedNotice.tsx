@@ -1,3 +1,4 @@
+import { colors } from "./theme";
 import { Modal, Pressable, Text, View } from "react-native";
 
 /** Acknowledgement after a committed save. Retry is reserved for operations
@@ -46,7 +47,7 @@ export function SavedNotice({
               onPress={onRetry}
               style={{ padding: 12 }}
             >
-              <Text style={{ color: "#2f95dc", fontWeight: "600" }}>Retry unsaved recipes</Text>
+              <Text style={{ color: colors.green, fontWeight: "600" }}>Retry unsaved recipes</Text>
             </Pressable>
           )}
           <Pressable
@@ -54,7 +55,7 @@ export function SavedNotice({
             onPress={onContinue}
             style={{ padding: 12 }}
           >
-            <Text style={{ color: "#2f95dc" }}>{continueLabel}</Text>
+            <Text style={{ color: colors.green }}>{continueLabel}</Text>
           </Pressable>
         </View>
       </View>

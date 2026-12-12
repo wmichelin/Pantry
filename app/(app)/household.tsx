@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,11 +8,17 @@ import {
   ActivityIndicator,
   Modal,
   TextInput,
+  useWindowDimensions,
+  Image,
 } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
 import { supabase } from "../../lib/supabase";
 import { errorMessage, showError, throwOnError } from "../../lib/db";
+import Feather from "@expo/vector-icons/Feather";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors, serif } from "../../components/theme";
+import { LoadError } from "../../components/LoadError";
 import TagEditor from "../../components/TagEditor";
 import { recipeAPI, stagingRecipeManagementAPIOrigin } from "../../lib/recipe-api";
 import { queueAPI, stagingQueueAPIOrigin } from "../../lib/queue-api";
@@ -30,6 +36,10 @@ export default function HouseholdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, session } = useAuth();
   const router = useRouter();
+  const wide = useWindowDimensions().width >= 840;
+  const [loadError, setLoadError] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const request = useRef(0);
   const [household, setHousehold] = useState<Household | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +60,12 @@ export default function HouseholdScreen() {
   const queueCount = queueEntries.length;
 
   const loadData = useCallback(async () => {
-    if (!id) return;
+    const version = ++request.current;
+    if (!id) {
+      setLoadError("Missing household. Reopen Pantry from the home screen.");
+      setLoading(false);
+      return;
+    }
     try {
       const apiURL = stagingRecipeManagementAPIOrigin();
       const queueURL = stagingQueueAPIOrigin();
@@ -69,24 +84,27 @@ export default function HouseholdScreen() {
           .eq("household_id", id)
           .order("created_at", { ascending: true }),
       ]);
+      if (version !== request.current) return;
       if (hRes.error) throw hRes.error;
       if (!hRes.data) throw new Error("Household not found.");
       if (rRes.error) throw rRes.error;
       if (qRes.error) throw qRes.error;
+      setLoadError("");
       setHousehold(hRes.data);
       if (rRes.data) setRecipes(rRes.data);
       // recipe_id -> recipes is to-one; runtime is a single object despite inference.
       setQueueEntries((qRes.data as unknown as QueueEntry[]) ?? []);
     } catch (err) {
-      showError("Couldn't load household", err);
+      if (version === request.current) setLoadError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (version === request.current) setLoading(false);
     }
   }, [id, session?.access_token]);
 
   useFocusEffect(
     useCallback(() => {
       loadData();
+      return () => { request.current++; };
     }, [loadData])
   );
 
@@ -119,48 +137,32 @@ export default function HouseholdScreen() {
   };
 
   const handleQueueToggle = async (recipe: Recipe) => {
+    if (!id || !user || pending) return;
     const wasQueued = queuedIds.has(recipe.id);
-    // Optimistic update, reverted below if the write fails.
-    if (wasQueued) {
-      setQueueEntries((prev) => prev.filter((e) => e.recipe_id !== recipe.id));
-    } else {
-      setQueueEntries((prev) => [
-        ...prev,
-        {
-          id: `temp-${recipe.id}`,
-          recipe_id: recipe.id,
-          recipes: { id: recipe.id, title: recipe.title },
-        },
-      ]);
-    }
-    const queueURL = stagingQueueAPIOrigin();
-    const { error } = queueURL
-      ? await queueAPI(queueURL, session?.access_token ?? "").setQueued(id!, recipe.id, !wasQueued).then(() => ({ error: null }), error => ({ error }))
-      : wasQueued
-      ? await supabase.from("week_queues").delete().eq("household_id", id).eq("recipe_id", recipe.id)
-      : await supabase.from("week_queues").insert({
-          household_id: id,
-          recipe_id: recipe.id,
-          added_by: user!.id,
-        });
-    if (error) {
-      if (wasQueued) {
-        setQueueEntries((prev) => [
-          ...prev,
-          {
-            id: `temp-${recipe.id}`,
-            recipe_id: recipe.id,
-            recipes: { id: recipe.id, title: recipe.title },
-          },
-        ]);
+    setPending(recipe.id);
+    try {
+      const queueURL = stagingQueueAPIOrigin();
+      if (queueURL) {
+        if (!session?.access_token) throw new Error("A valid Pantry session is required.");
+        await queueAPI(queueURL, session.access_token).setQueued(id, recipe.id, !wasQueued);
+      } else if (wasQueued) {
+        throwOnError(await supabase.from("week_queues").delete().eq("household_id", id).eq("recipe_id", recipe.id));
       } else {
-        setQueueEntries((prev) => prev.filter((e) => e.recipe_id !== recipe.id));
+        throwOnError(await supabase.from("week_queues").insert({
+          household_id: id, recipe_id: recipe.id, added_by: user.id,
+        }));
       }
-      showError("Couldn't update the queue", error);
-      return;
+      // Apply only the confirmed change. A full refetch can race the next tap.
+      setQueueEntries(prev => wasQueued
+        ? prev.filter(e => e.recipe_id !== recipe.id)
+        : [...prev.filter(e => e.recipe_id !== recipe.id), {
+            id: recipe.id, recipe_id: recipe.id, recipes: { id: recipe.id, title: recipe.title },
+          }]);
+    } catch (error) {
+      showError("Couldn’t update the queue", error);
+    } finally {
+      setPending(null);
     }
-    // Refresh so new rows get real queue ids and stable order.
-    if (!wasQueued) loadData();
   };
 
   useEffect(() => {
@@ -170,10 +172,10 @@ export default function HouseholdScreen() {
       return;
     }
     let cancelled = false;
+    setSearching(true);
+    setSearchError(null);
     const timer = setTimeout(async () => {
-      setSearching(true);
-      setSearchError(null);
-      const q = query.toLowerCase();
+      const q = query.trim().toLowerCase();
       const titleMatches = recipes.filter((r) => r.title.toLowerCase().includes(q));
       const titleMatchIds = new Set(titleMatches.map((r) => r.id));
       const recipeIds = recipes.map((r) => r.id);
@@ -255,206 +257,143 @@ export default function HouseholdScreen() {
     );
   }
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+  if (loadError) {
+    return <LoadError title="Couldn’t load this household" message={loadError}
+      retry={() => { setLoading(true); void loadData(); }} />;
+  }
 
-      {/* Header row */}
-      <View style={styles.headerRow}>
-        <Text style={styles.householdName}>{household?.name}</Text>
-        <Pressable
-          onPress={() => router.push({ pathname: "/(app)/household-edit", params: { id } })}
-        >
-          <Text style={styles.editLink}>Edit ›</Text>
+  const openRecipe = (recipeId: string) =>
+    router.push({ pathname: "/(app)/recipe/[id]", params: { id: recipeId } });
+
+  const queueButton = (recipe: Recipe, inPlan = false) => {
+    const queued = queuedIds.has(recipe.id);
+    const label = queued ? "Remove from this week" : "Add to this week";
+    const color = inPlan ? colors.accent : colors.green;
+    return (
+      <Pressable style={styles.queueToggle} accessibilityRole="button"
+        accessibilityLabel={label + ", " + recipe.title} disabled={!!pending}
+        onPress={() => handleQueueToggle(recipe)}>
+        {pending === recipe.id ? <ActivityIndicator color={color} /> :
+          <Feather name={inPlan ? "minus-circle" : queued ? "check-circle" : "plus-circle"} size={23} color={color} />}
+      </Pressable>
+    );
+  };
+
+  const recipeRow = (recipe: Recipe) => (
+    <View key={recipe.id} style={styles.recipeRow}>
+      <View style={{ flex: 1 }}>
+        <Pressable onPress={() => openRecipe(recipe.id)} accessibilityRole="button">
+          <Text style={styles.recipeTitle}>{recipe.title}</Text>
+        </Pressable>
+        <Pressable onPress={() => {
+          setEditingRecipe(recipe);
+          setEditingTags(recipe.tags ?? []);
+        }} accessibilityRole="button" accessibilityLabel={"Edit tags for " + recipe.title}>
+          <Text style={styles.tags}>{recipe.tags?.join("  ·  ") || "+ add tags"}</Text>
         </Pressable>
       </View>
+      {queueButton(recipe)}
+    </View>
+  );
 
-      {/* This Week hero */}
-      <View style={styles.weekSection}>
-        <View style={styles.weekHeader}>
-          <View style={styles.weekHeaderLeft}>
-            <Text style={styles.weekTitle}>This Week</Text>
-            <Text style={styles.weekCount}>
-              {queueCount > 0 ? `${queueCount} meal${queueCount === 1 ? "" : "s"}` : "No meals"}
-            </Text>
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>
+        <View style={styles.headerRow}>
+          <Image source={require("../../assets/icon.png")} style={styles.logo} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eyebrow}>PANTRY</Text>
+            <Text accessibilityRole="header" style={styles.householdName}>{household?.name}</Text>
           </View>
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: "/(app)/week-queue", params: { householdId: id } })
-            }
-          >
-            <Text style={styles.manageLink}>Manage →</Text>
+          <Pressable accessibilityLabel="Edit household" accessibilityRole="button" style={styles.settings}
+            onPress={() => router.push({ pathname: "/(app)/household-edit", params: { id } })}>
+            <Feather name="settings" size={21} color={colors.pine} />
           </Pressable>
         </View>
+        <View style={[styles.columns, wide && styles.wide]}>
+          <View style={[styles.weekSection, wide && { flex: 4 }]}>
+            <View style={styles.between}>
+              <Text style={styles.weekCount}>{queueCount} {queueCount === 1 ? "MEAL" : "MEALS"}</Text>
+              <Pressable onPress={() => router.push({ pathname: "/(app)/week-queue", params: { householdId: id } })}
+                accessibilityRole="button" hitSlop={10}>
+                <Text style={styles.manageLink}>Manage →</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.weekTitle}>This week</Text>
+            {queueCount === 0 && <Text style={styles.weekEmpty}>Tap the plus beside a recipe to plan a meal. You can add groceries anytime.</Text>}
+            {queueEntries.map(entry => {
+              const title = entry.recipes?.title || "Unavailable recipe";
+              return (
+                <View key={entry.id} style={styles.weekRow}>
+                  <Pressable style={{ flex: 1 }} accessibilityRole="button" onPress={() => openRecipe(entry.recipe_id)}>
+                    <Text style={styles.weekRowTitle}>{title}</Text>
+                  </Pressable>
+                  {queueButton({ id: entry.recipe_id, title, tags: null }, true)}
+                </View>
+              );
+            })}
+            <Pressable style={styles.shoppingButton} accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/(app)/shopping-list", params: { householdId: id } })}>
+              <Feather name="shopping-bag" size={19} color={colors.ink} />
+              <Text style={styles.shoppingButtonText}>Shopping List</Text>
+            </Pressable>
+          </View>
 
-        {queueCount === 0 ? (
-          <Text style={styles.weekEmpty}>No meals planned — add recipes below</Text>
-        ) : (
-          queueEntries.map((entry) => {
-            const recipe: Recipe = {
-              id: entry.recipe_id,
-              title: entry.recipes.title,
-              tags: null,
-            };
-            return (
-              <View key={entry.id} style={styles.weekRow}>
-                <Pressable
-                  style={styles.weekRowTitleArea}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(app)/recipe/[id]",
-                      params: { id: entry.recipe_id },
-                    })
-                  }
-                >
-                  <Text style={styles.weekRowTitle}>{entry.recipes.title}</Text>
+          <View style={wide && { flex: 6 }}>
+            <View style={styles.between}>
+              <Text style={styles.sectionTitle}>Recipes ({recipes.length})</Text>
+              <View style={styles.recipeActions}>
+                <Pressable style={[styles.actionButton, styles.importButton]} accessibilityRole="button"
+                  onPress={() => router.push({ pathname: "/(app)/import-recipe", params: { householdId: id } })}>
+                  <Text style={styles.importButtonText}>↓ Import</Text>
                 </Pressable>
-                <Pressable style={styles.queueToggle} onPress={() => handleQueueToggle(recipe)}>
-                  <Text style={[styles.queueDot, styles.queueDotActive]}>●</Text>
+                <Pressable style={styles.actionButton} accessibilityRole="button"
+                  onPress={() => router.push({ pathname: "/(app)/create-recipe", params: { householdId: id } })}>
+                  <Text style={styles.addButtonText}>+ Add</Text>
                 </Pressable>
               </View>
-            );
-          })
-        )}
-
-        <Pressable
-          style={[styles.shoppingButton, queueCount === 0 && styles.shoppingButtonMuted]}
-          onPress={() =>
-            router.push({ pathname: "/(app)/shopping-list", params: { householdId: id } })
-          }
-        >
-          <Text
-            style={[
-              styles.shoppingButtonText,
-              queueCount === 0 && styles.shoppingButtonTextMuted,
-            ]}
-          >
-            Shopping List
-          </Text>
-        </Pressable>
-        {queueCount === 0 && (
-          <Text style={styles.shoppingHint}>Add meals to build a list</Text>
-        )}
-      </View>
-
-      {/* Add recipes */}
-      <View style={styles.recipesHeader}>
-        <Text style={styles.sectionTitle}>Add recipes ({recipes.length})</Text>
-        <View style={styles.recipeActions}>
-          <Pressable
-            style={[styles.actionButton, styles.importButton]}
-            onPress={() => router.push({ pathname: "/(app)/import-recipe", params: { householdId: id } })}
-          >
-            <Text style={styles.importButtonText}>↓ Import</Text>
-          </Pressable>
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => router.push({ pathname: "/(app)/create-recipe", params: { householdId: id } })}
-          >
-            <Text style={styles.addButtonText}>+ Add</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={styles.searchBar}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by title or ingredient…"
-          value={query}
-          onChangeText={setQuery}
-          clearButtonMode="while-editing"
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-      </View>
-      {searchError && <Text style={styles.searchError}>{searchError}</Text>}
-
-      {query.trim() ? (
-        searching ? (
-          <ActivityIndicator style={styles.searchSpinner} />
-        ) : searchResults.length === 0 ? (
-          <Text style={styles.emptyText}>No recipes found.</Text>
-        ) : (
-          searchResults.map((item) => (
-            <View key={item.id} style={styles.recipeRow}>
-              <Pressable
-                style={styles.recipeTitleArea}
-                onPress={() => router.push({ pathname: "/(app)/recipe/[id]", params: { id: item.id } })}
-              >
-                <Text style={styles.recipeTitle}>{item.title}</Text>
-              </Pressable>
-              <Pressable style={styles.queueToggle} onPress={() => handleQueueToggle(item)}>
-                <Text style={[styles.queueDot, queuedIds.has(item.id) && styles.queueDotActive]}>
-                  {queuedIds.has(item.id) ? "●" : "○"}
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => router.push({ pathname: "/(app)/recipe/[id]", params: { id: item.id } })}>
-                <Text style={styles.chevron}>&rsaquo;</Text>
-              </Pressable>
             </View>
-          ))
-        )
-      ) : recipes.length === 0 ? (
-        <Text style={styles.emptyText}>No recipes yet. Add your first one!</Text>
-      ) : (
-        taggedSections.map(({ tag, recipes: sectionRecipes }) => {
-          const expanded = expandedTags.has(tag);
-          return (
-            <View key={tag}>
-              <Pressable style={styles.tagHeader} onPress={() => toggleTag(tag)}>
-                <Text style={styles.tagHeaderText}>{tag} ({sectionRecipes.length})</Text>
-                <Text style={styles.tagChevron}>{expanded ? "⌄" : "›"}</Text>
-              </Pressable>
-              {expanded && sectionRecipes.map((item) => (
-                <View key={item.id} style={styles.recipeRow}>
-                  <Pressable
-                    style={styles.recipeTitleArea}
-                    onPress={() => router.push({ pathname: "/(app)/recipe/[id]", params: { id: item.id } })}
-                  >
-                    <Text style={styles.recipeTitle}>{item.title}</Text>
-                    <Pressable
-                      style={styles.recipeTagsArea}
-                      onPress={() => {
-                        setEditingRecipe(item);
-                        setEditingTags(item.tags ?? []);
-                      }}
-                    >
-                      {item.tags && item.tags.length > 0 ? (
-                        <View style={styles.inlineTags}>
-                          {item.tags.map((t) => (
-                            <View key={t} style={styles.inlineTag}>
-                              <Text style={styles.inlineTagText}>{t}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      ) : (
-                        <Text style={styles.addTagHint}>+ add tags</Text>
-                      )}
+            <View style={styles.searchBar}>
+              <Feather name="search" size={18} color={colors.muted} />
+              <TextInput style={styles.searchInput} placeholder="Search by title or ingredient…"
+                accessibilityLabel="Search recipes" placeholderTextColor={colors.muted}
+                value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" />
+              {!!query && <Pressable accessibilityLabel="Clear search" accessibilityRole="button"
+                onPress={() => setQuery("")} hitSlop={10}>
+                <Feather name="x-circle" size={19} color={colors.muted} />
+              </Pressable>}
+            </View>
+            {searchError && <Text style={styles.searchError}>{searchError}</Text>}
+            {query.trim() ? (
+              searching ? <ActivityIndicator color={colors.green} style={{ marginTop: 24 }} /> :
+              searchResults.length ? searchResults.map(recipeRow) :
+              !searchError && <Text style={styles.emptyText}>No recipes found.</Text>
+            ) : recipes.length === 0 ? (
+              <Text style={styles.emptyText}>Import a recipe from a link or add your first recipe by hand.</Text>
+            ) : (
+              taggedSections.map(({ tag, recipes: sectionRecipes }) => {
+                const expanded = expandedTags.has(tag);
+                return (
+                  <View key={tag} style={styles.group}>
+                    <Pressable style={styles.tagHeader} onPress={() => toggleTag(tag)}
+                      accessibilityRole="button" accessibilityState={{ expanded }}>
+                      <Text style={styles.tagHeaderText}>{tag}</Text>
+                      <Text style={styles.count}>{sectionRecipes.length}</Text>
+                      <Feather name={expanded ? "chevron-down" : "chevron-right"} size={19} color={colors.muted} />
                     </Pressable>
-                  </Pressable>
-                  <Pressable style={styles.queueToggle} onPress={() => handleQueueToggle(item)}>
-                    <Text style={[styles.queueDot, queuedIds.has(item.id) && styles.queueDotActive]}>
-                      {queuedIds.has(item.id) ? "●" : "○"}
-                    </Text>
-                  </Pressable>
-                  <Pressable onPress={() => router.push({ pathname: "/(app)/recipe/[id]", params: { id: item.id } })}>
-                    <Text style={styles.chevron}>&rsaquo;</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          );
-        })
-      )}
-
-      <Pressable
-        style={styles.ingredientsLink}
-        onPress={() =>
-          router.push({ pathname: "/(app)/ingredients", params: { householdId: id } })
-        }
-      >
-        <Text style={styles.ingredientsLinkText}>Ingredients catalog →</Text>
-      </Pressable>
-
+                    {expanded && sectionRecipes.map(recipeRow)}
+                  </View>
+                );
+              })
+            )}
+            <Pressable style={styles.ingredientsLink} accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/(app)/ingredients", params: { householdId: id } })}>
+              <Text style={styles.ingredientsLinkText}>Ingredients catalog →</Text>
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
       <Modal
         visible={editingRecipe !== null}
         transparent
@@ -493,205 +432,55 @@ export default function HouseholdScreen() {
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  container: { flex: 1, backgroundColor: "#fff" },
-  content: { padding: 24, paddingBottom: 48 },
-
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  householdName: {
-    fontSize: 28,
-    fontWeight: "700",
-    flex: 1,
-  },
-  editLink: {
-    fontSize: 15,
-    color: "#aaa",
-    paddingLeft: 12,
-  },
-
-  weekSection: {
-    borderRadius: 10,
-    backgroundColor: "#f6fff8",
-    borderWidth: 1,
-    borderColor: "#b8edc6",
-    borderLeftWidth: 4,
-    borderLeftColor: "#34c759",
-    marginBottom: 28,
-    padding: 14,
-  },
-  weekHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  weekHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 8,
-    flex: 1,
-  },
-  weekTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1a7a35",
-  },
-  weekCount: {
-    fontSize: 13,
-    color: "#34c759",
-    fontWeight: "600",
-  },
-  manageLink: {
-    fontSize: 13,
-    color: "#34c759",
-    fontWeight: "600",
-    paddingLeft: 12,
-  },
-  weekEmpty: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 12,
-    lineHeight: 20,
-  },
-  weekRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#d4f0dd",
-  },
-  weekRowTitleArea: { flex: 1 },
-  weekRowTitle: { fontSize: 15, color: "#222" },
-
-  shoppingButton: {
-    marginTop: 14,
-    backgroundColor: "#34c759",
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  shoppingButtonMuted: {
-    backgroundColor: "#e8f5ec",
-  },
-  shoppingButtonText: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  shoppingButtonTextMuted: {
-    color: "#7aab88",
-  },
-  shoppingHint: {
-    marginTop: 8,
-    fontSize: 12,
-    color: "#7aab88",
-    textAlign: "center",
-  },
-
-  ingredientsLink: {
-    marginTop: 28,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  ingredientsLinkText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#999",
-  },
-
-  sectionTitle: { fontSize: 18, fontWeight: "600", marginBottom: 8 },
-  recipesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
+  container: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: 18, paddingBottom: 48, width: "100%", maxWidth: 1120, alignSelf: "center" },
+  headerRow: { flexDirection: "row", alignItems: "center", marginBottom: 24, gap: 12 },
+  logo: { width: 50, height: 50, borderRadius: 14 },
+  eyebrow: { fontSize: 11, color: colors.green, letterSpacing: 2, fontWeight: "700" },
+  householdName: { fontSize: 27, fontFamily: serif, color: colors.ink, fontWeight: "bold" },
+  settings: { width: 46, height: 46, backgroundColor: "white", borderRadius: 23, alignItems: "center",
+    justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  columns: { gap: 26 },
+  wide: { flexDirection: "row", alignItems: "flex-start", gap: 36 },
+  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
+  weekSection: { borderRadius: 22, backgroundColor: colors.pine, padding: 20 },
+  weekTitle: { fontFamily: serif, fontSize: 32, color: colors.paper, marginTop: 7, marginBottom: 10 },
+  weekCount: { fontSize: 12, color: colors.accent, fontWeight: "700", letterSpacing: 1.5 },
+  manageLink: { fontSize: 15, color: colors.mint, fontWeight: "600" },
+  weekEmpty: { fontSize: 15, color: colors.mint, lineHeight: 22 },
+  weekRow: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: "#407062" },
+  weekRowTitle: { fontSize: 16, color: "white", paddingVertical: 12, lineHeight: 22 },
+  shoppingButton: { marginTop: 16, backgroundColor: colors.accent, borderRadius: 12, padding: 14,
+    alignItems: "center", gap: 9, flexDirection: "row", justifyContent: "center" },
+  shoppingButtonText: { color: colors.ink, fontSize: 16, fontWeight: "700" },
+  ingredientsLink: { marginTop: 14, paddingVertical: 14, alignItems: "center" },
+  ingredientsLinkText: { fontSize: 15, fontWeight: "600", color: colors.green },
+  sectionTitle: { fontFamily: serif, fontSize: 23, color: colors.ink, fontWeight: "bold" },
   recipeActions: { flexDirection: "row", gap: 8 },
-  actionButton: {
-    backgroundColor: "#2f95dc",
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  addButtonText: { color: "#fff", fontSize: 14, fontWeight: "600" },
-  importButton: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#2f95dc",
-  },
-  importButtonText: { color: "#2f95dc", fontSize: 14, fontWeight: "600" },
-
-  searchBar: { marginBottom: 8, marginTop: 4 },
-  searchInput: {
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    backgroundColor: "#fafafa",
-  },
-  searchSpinner: { marginTop: 24 },
-  searchError: { color: "#b3261e", marginTop: 4, fontSize: 13 },
-
-  emptyText: { color: "#999", textAlign: "center", marginTop: 16 },
-
-  tagHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    backgroundColor: "#f8f8f8",
-    borderBottomWidth: 1,
-    borderBottomColor: "#e0e0e0",
-    marginTop: 8,
-  },
-  tagHeaderText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#555",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  tagChevron: { fontSize: 18, color: "#aaa" },
-
-  recipeRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
-  },
-  recipeTitleArea: { flex: 1 },
-  recipeTitle: { fontSize: 16 },
-  recipeTagsArea: { marginTop: 4 },
-  inlineTags: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  inlineTag: {
-    backgroundColor: "#f0f7ff",
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  inlineTagText: { fontSize: 11, color: "#2f95dc" },
-  addTagHint: { fontSize: 12, color: "#bbb" },
-  chevron: { fontSize: 24, color: "#ccc", paddingLeft: 8 },
-
-  queueToggle: { paddingHorizontal: 8, paddingVertical: 4 },
-  queueDot: { fontSize: 18, color: "#ccc" },
-  queueDotActive: { color: "#34c759" },
+  actionButton: { backgroundColor: colors.pine, borderRadius: 11, paddingHorizontal: 13, minHeight: 44, justifyContent: "center" },
+  addButtonText: { color: "white", fontSize: 15, fontWeight: "600" },
+  importButton: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.green },
+  importButtonText: { color: colors.green, fontSize: 15, fontWeight: "600" },
+  searchBar: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12, paddingHorizontal: 14, gap: 10, marginVertical: 14, backgroundColor: "white" },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.ink, fontSize: 16 },
+  searchError: { color: colors.danger, marginTop: 4, fontSize: 14 },
+  emptyText: { color: colors.muted, textAlign: "center", margin: 16, lineHeight: 22, fontSize: 16 },
+  group: { marginBottom: 8, backgroundColor: "white", borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+  tagHeader: { flexDirection: "row", gap: 12, alignItems: "center", padding: 15 },
+  tagHeaderText: { flex: 1, fontSize: 16, fontWeight: "600", color: colors.ink },
+  count: { fontSize: 14, color: colors.muted },
+  recipeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14,
+    paddingVertical: 9, borderTopWidth: 1, borderColor: colors.border },
+  recipeTitle: { fontSize: 16, fontWeight: "600", color: colors.ink, paddingVertical: 5 },
+  tags: { fontSize: 14, color: colors.green, paddingVertical: 5 },
+  queueToggle: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
 
   modalOverlay: {
     flex: 1,
@@ -699,6 +488,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalSheet: {
+    alignSelf: "center", width: "100%", maxWidth: 560,
     backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
@@ -709,7 +499,7 @@ const styles = StyleSheet.create({
   modalSubtitle: { fontSize: 14, color: "#888", marginBottom: 16 },
   modalActions: { marginTop: 24, gap: 12 },
   modalSave: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.pine,
     borderRadius: 8,
     padding: 14,
     alignItems: "center",

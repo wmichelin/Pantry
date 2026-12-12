@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -74,7 +75,7 @@ function HouseholdIngredients({ householdId }: { householdId: string }) {
           accessibilityRole="button"
           accessibilityLabel="Back to household"
         >
-          <Text style={{ color: "#2f95dc", fontSize: 16, fontWeight: "600" }}>
+          <Text style={{ color: colors.green, fontSize: 16, fontWeight: "600" }}>
             ‹ Back
           </Text>
         </Pressable>
@@ -303,7 +304,7 @@ function HouseholdIngredients({ householdId }: { householdId: string }) {
         visible={editing !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => !operation.busy && setEditing(null)}
+        onRequestClose={() => { if (!operation.busy) setEditing(null); }}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -385,7 +386,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   addButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     paddingHorizontal: 16,
     justifyContent: "center",
@@ -395,13 +396,13 @@ const styles = StyleSheet.create({
   addButtonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
   seedButton: {
     borderWidth: 1,
-    borderColor: "#2f95dc",
+    borderColor: colors.green,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: "center",
     marginBottom: 16,
   },
-  seedButtonText: { color: "#2f95dc", fontWeight: "600", fontSize: 14 },
+  seedButtonText: { color: colors.green, fontWeight: "600", fontSize: 14 },
   filterInput: {
     borderWidth: 1,
     borderColor: "#ddd",
@@ -425,7 +426,7 @@ const styles = StyleSheet.create({
   rowName: { fontSize: 16, fontWeight: "600", color: "#222" },
   rowMeta: { fontSize: 12, color: "#aaa", marginTop: 2 },
   deleteBtn: { paddingHorizontal: 12, paddingVertical: 4 },
-  deleteText: { color: "#ff3b30", fontSize: 16, fontWeight: "600" },
+  deleteText: { color: colors.danger, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.6 },
   modalOverlay: {
     flex: 1,
@@ -468,10 +469,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#e8f4fc",
   },
   categoryOptionText: { fontSize: 15, color: "#333" },
-  categoryOptionTextSelected: { color: "#2f95dc", fontWeight: "600" },
+  categoryOptionTextSelected: { color: colors.green, fontWeight: "600" },
   modalActions: { gap: 12 },
   modalSave: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 14,
     alignItems: "center",

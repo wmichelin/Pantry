@@ -61,8 +61,8 @@ export function SortableList<T>({
         );
       }}
       onReorder={handleReorder}
-      ListHeaderComponent={ListHeaderComponent}
-      ListFooterComponent={ListFooterComponent}
+      ListHeaderComponent={ListHeaderComponent ?? undefined}
+      ListFooterComponent={ListFooterComponent ?? undefined}
       scrollEnabled={scrollEnabled}
       {...(!scrollEnabled ? { style: { flexGrow: 0 } } : {})}
     />

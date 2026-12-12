@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -10,9 +10,8 @@ import {
   type StyleProp,
   type ViewStyle,
   type TextStyle,
-  type NativeSyntheticEvent,
-  type TextInputKeyPressEventData,
-  type TextInputSubmitEditingEventData,
+  type TextInputKeyPressEvent,
+  type TextInputSubmitEditingEvent,
 } from "react-native";
 import type { CatalogIngredient } from "../lib/ingredient-catalog";
 import { searchableIngredient } from "../lib/normalize-ingredient";
@@ -31,7 +30,7 @@ type Props = {
   style?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
   autoFocus?: boolean;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   /** Exclude these normalized names from suggestions (e.g. already on a form). */
   excludeNormalized?: string[];
 } & Pick<TextInputProps, "onSubmitEditing" | "returnKeyType" | "editable">;
@@ -70,7 +69,7 @@ export function IngredientAutocomplete({
   const [focused, setFocused] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const localInputRef = useRef<TextInput | null>(null);
+  const localInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const suggestionRefs = useRef<Array<{ scrollIntoView?: (opts?: ScrollIntoViewOptions) => void } | null>>([]);
   // Keep latest nav state for key handlers (RN Web calls onKeyPress from its
   // internal onKeyDown — custom onKeyDown props are overwritten and ignored).
@@ -184,13 +183,13 @@ export function IngredientAutocomplete({
   };
 
   const handleKeyPress = (
-    e: NativeSyntheticEvent<TextInputKeyPressEventData>
+    e: TextInputKeyPressEvent
   ) => {
     handleNavKey(e as unknown as KeyEventLike);
   };
 
   const handleSubmitEditing = (
-    e: NativeSyntheticEvent<TextInputSubmitEditingEventData>
+    e: TextInputSubmitEditingEvent
   ) => {
     const { showDropdown: open, highlightIndex: index, suggestions: list } =
       navRef.current;

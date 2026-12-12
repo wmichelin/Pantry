@@ -1,3 +1,5 @@
+import { colors } from "../../components/theme";
+import { showMessage } from "../../lib/db";
 import { useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -7,7 +9,6 @@ import {
   StyleSheet,
   ScrollView,
   Image,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -71,7 +72,7 @@ export default function ReviewRecipeScreen() {
     if (saving || parsing || parseError || savedNotice) return;
     let catalogFailed = false;
     if (!title.trim()) {
-      Alert.alert("Missing title", "Give this recipe a name.");
+      showMessage("Missing title", "Give this recipe a name.");
       return;
     }
     setSaving(true);
@@ -116,7 +117,7 @@ export default function ReviewRecipeScreen() {
 
     if (recipeError || !recipe) {
       setSaving(false);
-      Alert.alert(
+      showMessage(
         "Couldn't save recipe",
         recipeError?.message ?? "Pantry couldn't confirm that the recipe was saved. Please try again."
       );
@@ -142,7 +143,7 @@ export default function ReviewRecipeScreen() {
           .delete()
           .eq("id", recipe.id);
         setSaving(false);
-        Alert.alert(
+        showMessage(
           "Couldn't save recipe",
           rollbackError
             ? "The ingredients could not be saved, and Pantry could not remove the incomplete recipe. It may appear without ingredients; please try again after checking your connection."
@@ -183,13 +184,13 @@ export default function ReviewRecipeScreen() {
 
       {scraped.servings || scraped.prep_time_minutes || scraped.cook_time_minutes ? (
         <View style={styles.metaRow}>
-          {scraped.servings && (
+          {!!scraped.servings && (
             <Text style={styles.meta}>🍽 {scraped.servings} servings</Text>
           )}
-          {scraped.prep_time_minutes && (
+          {!!scraped.prep_time_minutes && (
             <Text style={styles.meta}>⏱ {scraped.prep_time_minutes}m prep</Text>
           )}
-          {scraped.cook_time_minutes && (
+          {!!scraped.cook_time_minutes && (
             <Text style={styles.meta}>🔥 {scraped.cook_time_minutes}m cook</Text>
           )}
         </View>
@@ -206,7 +207,7 @@ export default function ReviewRecipeScreen() {
         Ingredients ({parsedIngredients.length})
       </Text>
       {parsing ? (
-        <ActivityIndicator color="#2f95dc" />
+        <ActivityIndicator color={colors.green} />
       ) : parseError ? (
         <View>
           <Text style={styles.error}>{parseError}</Text>
@@ -274,13 +275,13 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14, color: "#555" },
   empty: { color: "#999", fontSize: 14 },
   error: { color: "#b42318", fontSize: 14, marginBottom: 8 },
-  retry: { color: "#2f95dc", fontSize: 14, fontWeight: "600" },
+  retry: { color: colors.green, fontSize: 14, fontWeight: "600" },
   ingredientRow: { flexDirection: "row", gap: 8, paddingVertical: 4 },
-  bullet: { color: "#2f95dc", fontSize: 16, marginTop: 1 },
+  bullet: { color: colors.green, fontSize: 16, marginTop: 1 },
   ingredientText: { flex: 1, fontSize: 15 },
   actions: { marginTop: 32, gap: 12 },
   saveButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",

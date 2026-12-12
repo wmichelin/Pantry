@@ -1,3 +1,5 @@
+import { colors } from "../../components/theme";
+import { showMessage } from "../../lib/db";
 import { useRef, useState } from "react";
 import {
   View,
@@ -6,7 +8,6 @@ import {
   StyleSheet,
   FlatList,
   Image,
-  Alert,
   ActivityIndicator,
   Modal,
   ScrollView,
@@ -88,7 +89,7 @@ export default function ReviewBoardScreen() {
     let catalogFailed = false;
     const toSave = recipes.filter((_, i) => selected.has(i));
     if (toSave.length === 0) {
-      Alert.alert("Nothing selected", "Select at least one recipe to save.");
+      showMessage("Nothing selected", "Select at least one recipe to save.");
       return;
     }
     let boardAPIURL: string | null;
@@ -162,20 +163,28 @@ export default function ReviewBoardScreen() {
           setSavedNotice(`Saved ${result.saved}. Skipped ${result.skipped}.${result.failed.length ? `\n\nNot saved: ${result.failed.join(", ")}` : ""}${catalogFailed ? `\n\n${catalogSavedWarning}` : ""}`);
         } else finish();
       } catch (error) {
-        Alert.alert("Couldn't import board", error instanceof Error ? error.message : "Could not import board.");
+        showMessage("Couldn't import board", error instanceof Error ? error.message : "Could not import board.");
       } finally {
         setSaving(false);
       }
       return;
     }
 
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await supabase
       .from("recipes")
       .select("source_url")
       .eq("household_id", householdId);
+    if (lookupError) {
+      setSaveError("Couldn’t check for duplicates. Nothing was imported. Please try again.");
+      return;
+    }
     const existingUrls = new Set((existing ?? []).map((r) => r.source_url).filter(Boolean));
-
-    const deduped = toSave.filter((r) => !r.source_url || !existingUrls.has(r.source_url));
+    const deduped = toSave.filter((recipe) => {
+      if (!recipe.source_url) return true;
+      if (existingUrls.has(recipe.source_url)) return false;
+      existingUrls.add(recipe.source_url);
+      return true;
+    });
 
     let saved = 0;
     const failed: string[] = [];
@@ -214,8 +223,10 @@ export default function ReviewBoardScreen() {
             raw_string: ing.raw_string,
           }))
         );
-        if (ingError) failed.push(`${scraped.title} (ingredients)`);
-        else {
+        if (ingError) {
+          failed.push(`${scraped.title} (recipe created, ingredients unconfirmed)`);
+          continue;
+        } else {
           for (const ing of parsed) {
             try {
               await ensureCatalogIngredient(householdId!, ing.name);
@@ -378,7 +389,7 @@ export default function ReviewBoardScreen() {
       <View style={styles.footer}>
         {saving ? (
           <View style={styles.savingRow}>
-            <ActivityIndicator color="#2f95dc" />
+            <ActivityIndicator color={colors.green} />
             <Text style={styles.savingText}>
               Saving {saveProgress} / {selectedCount}...
             </Text>
@@ -422,7 +433,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
   },
   headerText: { fontSize: 15, fontWeight: "600", color: "#333" },
-  toggleAll: { fontSize: 14, color: "#2f95dc", fontWeight: "600" },
+  toggleAll: { fontSize: 14, color: colors.green, fontWeight: "600" },
   list: { padding: 12, gap: 8 },
   card: {
     flexDirection: "row",
@@ -459,8 +470,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   cardTagPillActive: {
-    backgroundColor: "#2f95dc",
-    borderColor: "#2f95dc",
+    backgroundColor: colors.green,
+    borderColor: colors.green,
   },
   cardTagText: {
     fontSize: 10,
@@ -506,7 +517,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalDone: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 14,
     alignItems: "center",
@@ -527,8 +538,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   checkboxSelected: {
-    backgroundColor: "#2f95dc",
-    borderColor: "#2f95dc",
+    backgroundColor: colors.green,
+    borderColor: colors.green,
   },
   checkmark: { color: "#fff", fontSize: 13, fontWeight: "700" },
   footer: {
@@ -538,7 +549,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   saveButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",

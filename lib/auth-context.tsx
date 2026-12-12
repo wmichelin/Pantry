@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { Session, User } from "@supabase/supabase-js";
+import { AppState, Platform } from "react-native";
+import { showError } from "./db";
 import { supabase } from "./supabase";
 
 type AuthState = {
@@ -31,18 +33,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // INITIAL_SESSION and subsequent auth events share one ordered source.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setLoading(false);
     });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    const listener = Platform.OS === "web" ? null : AppState.addEventListener("change", state => {
+      const action = state === "active"
+        ? supabase.auth.startAutoRefresh()
+        : supabase.auth.stopAutoRefresh();
+      action.catch(error => showError("Couldn’t refresh your session", error));
     });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      listener?.remove();
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (
@@ -67,7 +72,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (error) {
+      showError("Couldn’t sign out", error);
+    }
   };
 
   return (

@@ -1,3 +1,4 @@
+import { colors } from "../../components/theme";
 import { useEffect, useState } from "react";
 import {
   View,
@@ -5,14 +6,13 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  Alert,
   ScrollView,
   Platform,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
 import { supabase } from "../../lib/supabase";
-import { showError } from "../../lib/db";
+import { showError, showMessage } from "../../lib/db";
 import { IngredientAutocomplete } from "../../components/IngredientAutocomplete";
 import {
   ensureCatalogIngredient,
@@ -61,13 +61,13 @@ export default function CreateRecipeScreen() {
   const handleSave = async () => {
     if (loading || savedNotice) return;
     if (!title.trim()) {
-      Alert.alert("Missing title", "Give your recipe a name.");
+      showMessage("Missing title", "Give your recipe a name.");
       return;
     }
 
     const validIngredients = ingredients.filter((i) => i.name.trim());
     if (validIngredients.length === 0) {
-      Alert.alert("No ingredients", "Add at least one ingredient.");
+      showMessage("No ingredients", "Add at least one ingredient.");
       return;
     }
 
@@ -102,7 +102,7 @@ export default function CreateRecipeScreen() {
         else router.back();
       } catch (error) {
         setLoading(false);
-        Alert.alert("Error", error instanceof Error ? error.message : "Could not save recipe.");
+        showMessage("Error", error instanceof Error ? error.message : "Could not save recipe.");
       }
       return;
     }
@@ -119,7 +119,7 @@ export default function CreateRecipeScreen() {
 
     if (recipeError) {
       setLoading(false);
-      Alert.alert("Error", recipeError.message);
+      showMessage("Error", recipeError.message);
       return;
     }
 
@@ -139,9 +139,14 @@ export default function CreateRecipeScreen() {
 
     if (ingError) {
       // Roll back the just-created recipe so we never leave one with no ingredients.
-      await supabase.from("recipes").delete().eq("id", recipe.id);
+      const { error: rollbackError } = await supabase.from("recipes").delete()
+        .eq("id", recipe.id).select("id").single();
       setLoading(false);
-      showError("Couldn't save ingredients", ingError);
+      if (rollbackError) {
+        showMessage("Save interrupted", "Check your recipe library before trying again. The recipe may be missing ingredients.");
+      } else {
+        showError("Couldn't save ingredients", ingError);
+      }
       return;
     }
 
@@ -295,12 +300,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   addIngredientText: {
-    color: "#2f95dc",
+    color: colors.green,
     fontSize: 16,
     fontWeight: "600",
   },
   saveButton: {
-    backgroundColor: "#2f95dc",
+    backgroundColor: colors.green,
     borderRadius: 8,
     padding: 16,
     alignItems: "center",
