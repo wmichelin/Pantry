@@ -22,6 +22,16 @@
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
         overflow: hidden;
+        background: #faf8f1;
+      }
+      :focus-visible {
+        outline: 2px solid #20654e;
+        outline-offset: 2px;
+      }
+      @media (hover: hover) {
+        [role="button"][tabindex="0"]:hover, a:hover {
+          opacity: 0.82;
+        }
       }
       /* These styles make the root element full-height */
       #root {

@@ -171,7 +171,7 @@ function HouseholdSettings({ id }: { id: string }) {
       {notice ? <Text accessibilityRole="alert" style={{ color: "#b42318", marginBottom: 12 }}>{notice}</Text> : null}
       <View style={styles.inviteBox}>
         <Text style={styles.inviteLabel}>Invite code</Text>
-        <Text style={styles.inviteCode}>{household?.invite_code}</Text>
+        <Text selectable style={styles.inviteCode}>{household?.invite_code}</Text>
         <Text style={styles.inviteHint}>Share this code to invite members</Text>
       </View>
 
@@ -242,18 +242,20 @@ const styles = StyleSheet.create({
   },
   inviteLabel: {
     fontSize: 12,
-    color: "#666",
+    color: colors.muted,
     textTransform: "uppercase",
     letterSpacing: 1,
   },
   inviteCode: {
-    fontSize: 28,
+    maxWidth: "100%",
+    textAlign: "center",
+    fontSize: 19,
     fontWeight: "700",
-    letterSpacing: 4,
+    letterSpacing: 1,
     color: colors.green,
     marginVertical: 4,
   },
-  inviteHint: { fontSize: 12, color: "#999" },
+  inviteHint: { fontSize: 12, color: colors.muted },
   sectionTitle: { fontSize: 18, fontWeight: "600", marginBottom: 8 },
   storesSectionTitle: { marginTop: 24 },
   memberRow: {
@@ -263,8 +265,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  memberName: { fontSize: 16 },
-  memberRole: { fontSize: 14, color: "#999" },
+  memberName: { flex: 1, color: colors.ink, fontSize: 16 },
+  memberRole: { fontSize: 14, color: colors.muted },
   storeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -273,8 +275,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  storeName: { fontSize: 16 },
-  storeDelete: { fontSize: 20, color: "#ccc", paddingHorizontal: 4 },
+  storeName: { flex: 1, color: colors.ink, fontSize: 16 },
+  storeDelete: { fontSize: 20, color: colors.danger, paddingHorizontal: 4 },
   storeInputRow: {
     flexDirection: "row",
     gap: 8,
@@ -284,11 +286,11 @@ const styles = StyleSheet.create({
   storeInputField: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 16,
     backgroundColor: "#fafafa",
   },
   storeAddButton: {
@@ -310,5 +312,5 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   signOut: { marginTop: 24, alignSelf: "center" },
-  signOutText: { color: "#999", fontSize: 14 },
+  signOutText: { color: colors.muted, fontSize: 14 },
 });

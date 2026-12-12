@@ -1,4 +1,4 @@
-import { colors } from "./theme";
+import { colors, layout } from "./theme";
 import { Modal, Pressable, Text, View } from "react-native";
 
 /** Acknowledgement after a committed save. Retry is reserved for operations
@@ -28,6 +28,7 @@ export function SavedNotice({
       >
         <View
           style={{
+            ...layout.dialog,
             backgroundColor: "white",
             borderRadius: 12,
             padding: 24,

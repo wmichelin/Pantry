@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   },
   meta: {
     fontSize: 14,
-    color: "#555",
+    color: colors.muted,
   },
   tagsSection: {
     paddingHorizontal: 24,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   },
   cancelTagsText: {
     fontSize: 14,
-    color: "#999",
+    color: colors.muted,
   },
   tag: {
     backgroundColor: colors.mint,
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   emptyText: {
-    color: "#999",
+    color: colors.muted,
     paddingHorizontal: 24,
   },
   row: {
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   },
   confirmText: {
     fontSize: 14,
-    color: "#333",
+    color: colors.ink,
   },
   confirmButtons: {
     flexDirection: "row",
@@ -554,6 +554,6 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 14,
-    color: "#999",
+    color: colors.muted,
   },
 });

@@ -2,7 +2,7 @@ import { LoadError } from "../../components/LoadError";
 import { catalogOrder } from "../../lib/shopping-order";
 import Feather from "@expo/vector-icons/Feather";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors } from "../../components/theme";
+import { colors, layout } from "../../components/theme";
 import { useEffect, useState, useCallback, useRef, type ComponentRef } from "react";
 import {
   View,
@@ -1048,7 +1048,7 @@ const styles = StyleSheet.create({
   },
   addInput: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1084,6 +1084,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   confirmModalSheet: {
+    ...layout.dialog,
     backgroundColor: "#fff",
     borderRadius: 14,
     padding: 22,
@@ -1092,11 +1093,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     marginBottom: 10,
-    color: "#111",
+    color: colors.ink,
   },
   confirmModalBody: {
     fontSize: 15,
-    color: "#555",
+    color: colors.muted,
     lineHeight: 22,
     marginBottom: 22,
   },
@@ -1118,7 +1119,7 @@ const styles = StyleSheet.create({
   confirmModalCancelText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#333",
+    color: colors.ink,
   },
   confirmModalDangerBtn: {
     backgroundColor: colors.danger,
@@ -1159,7 +1160,7 @@ const styles = StyleSheet.create({
   checkbox: { paddingRight: 10, paddingTop: 0 },
 
   itemContent: { flex: 1, minWidth: 0 },
-  itemName: { fontSize: 16, fontWeight: "600", color: "#222", marginBottom: 2 },
+  itemName: { fontSize: 16, fontWeight: "600", color: colors.ink, marginBottom: 2 },
   itemNameChecked: { textDecorationLine: "line-through", color: colors.muted },
   occurrence: { fontSize: 13, color: colors.muted, lineHeight: 18 },
   occurrenceChecked: { textDecorationLine: "line-through" },
@@ -1195,7 +1196,7 @@ const styles = StyleSheet.create({
   aisleHeaderText: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#666",
+    color: colors.muted,
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },

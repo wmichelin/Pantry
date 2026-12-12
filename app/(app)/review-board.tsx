@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, layout } from "../../components/theme";
 import { showMessage } from "../../lib/db";
 import { useRef, useState } from "react";
 import {
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  headerText: { fontSize: 15, fontWeight: "600", color: "#333" },
+  headerText: { fontSize: 15, fontWeight: "600", color: colors.ink },
   toggleAll: { fontSize: 14, color: colors.green, fontWeight: "600" },
   list: { padding: 12, gap: 8 },
   card: {
@@ -452,9 +452,9 @@ const styles = StyleSheet.create({
   },
   thumbnailPlaceholderText: { fontSize: 24 },
   cardBody: { flex: 1, padding: 10, gap: 2 },
-  cardTitle: { fontSize: 14, fontWeight: "600", color: "#222", lineHeight: 19 },
-  cardTitleDeselected: { color: "#999" },
-  cardMeta: { fontSize: 12, color: "#888" },
+  cardTitle: { fontSize: 14, fontWeight: "600", color: colors.ink, lineHeight: 19 },
+  cardTitleDeselected: { color: colors.muted },
+  cardMeta: { fontSize: 12, color: colors.muted },
   cardWarning: { fontSize: 12, color: "#f0a500", fontWeight: "600" },
   cardTagRow: {
     flexDirection: "row",
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   },
   cardTagPill: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   },
   cardTagText: {
     fontSize: 10,
-    color: "#888",
+    color: colors.muted,
   },
   cardTagTextActive: {
     color: "#fff",
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
   },
   cardTagAddText: {
     fontSize: 12,
-    color: "#aaa",
+    color: colors.muted,
     lineHeight: 16,
   },
   modalOverlay: {
@@ -501,6 +501,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalSheet: {
+    ...layout.sheet,
     backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
@@ -563,5 +564,5 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 8,
   },
-  savingText: { fontSize: 15, color: "#555" },
+  savingText: { fontSize: 15, color: colors.muted },
 });

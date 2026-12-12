@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   },
   subtext: {
     fontSize: 16,
-    color: "#666",
+    color: colors.muted,
     textAlign: "center",
     marginBottom: 40,
   },
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   signOutText: {
-    color: "#999",
+    color: colors.muted,
     fontSize: 14,
   },
   errorHeading: {
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   errorMessage: {
-    color: "#666",
+    color: colors.muted,
     textAlign: "center",
     marginBottom: 24,
     paddingHorizontal: 24,

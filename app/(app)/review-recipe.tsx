@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, form } from "../../components/theme";
 import { showMessage } from "../../lib/db";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -257,37 +257,25 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     backgroundColor: "#eee",
   },
-  label: { fontSize: 16, fontWeight: "600", marginBottom: 8, marginTop: 16 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: "#fafafa",
-  },
+  label: { ...form.label, marginTop: 16 },
+  input: { ...form.input, padding: 12 },
   metaRow: {
     flexDirection: "row",
     gap: 16,
     marginTop: 12,
     flexWrap: "wrap",
   },
-  meta: { fontSize: 14, color: "#555" },
-  empty: { color: "#999", fontSize: 14 },
+  meta: { fontSize: 14, color: colors.muted },
+  empty: { color: colors.muted, fontSize: 14 },
   error: { color: "#b42318", fontSize: 14, marginBottom: 8 },
   retry: { color: colors.green, fontSize: 14, fontWeight: "600" },
   ingredientRow: { flexDirection: "row", gap: 8, paddingVertical: 4 },
   bullet: { color: colors.green, fontSize: 16, marginTop: 1 },
   ingredientText: { flex: 1, fontSize: 15 },
   actions: { marginTop: 32, gap: 12 },
-  saveButton: {
-    backgroundColor: colors.green,
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-  },
+  saveButton: { ...form.button, marginTop: 0 },
   buttonDisabled: { opacity: 0.6 },
   saveButtonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   discardButton: { alignItems: "center", paddingVertical: 8 },
-  discardText: { color: "#999", fontSize: 14 },
+  discardText: { color: colors.muted, fontSize: 14 },
 });

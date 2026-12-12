@@ -414,13 +414,13 @@ export function SortableList<T>({
                 aria-label="Drag to reorder"
                 style={{
                   flexShrink: 0,
-                  width: 88,
+                  width: 48,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "grab",
                   touchAction: "none",
-                  color: "#bbb",
+                  color: colors.muted,
                   fontSize: 20,
                   lineHeight: 1,
                   userSelect: "none",

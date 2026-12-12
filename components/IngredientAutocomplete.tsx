@@ -13,6 +13,7 @@ import {
   type TextInputKeyPressEvent,
   type TextInputSubmitEditingEvent,
 } from "react-native";
+import { colors } from "./theme";
 import type { CatalogIngredient } from "../lib/ingredient-catalog";
 import { searchableIngredient } from "../lib/normalize-ingredient";
 
@@ -314,14 +315,14 @@ const styles = StyleSheet.create({
     borderBottomColor: "#f2f2f2",
   },
   suggestionHighlighted: {
-    backgroundColor: "#eaf4fc",
+    backgroundColor: colors.mint,
   },
   suggestionText: {
     fontSize: 15,
-    color: "#222",
+    color: colors.ink,
   },
   suggestionTextHighlighted: {
-    color: "#1a6fa8",
+    color: colors.pine,
     fontWeight: "600",
   },
 });

@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, form } from "../../components/theme";
 import { useEffect, useState } from "react";
 import {
   View,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
@@ -28,6 +29,7 @@ export default function CreateRecipeScreen() {
   const { householdId } = useLocalSearchParams<{ householdId: string }>();
   const { user, session } = useAuth();
   const router = useRouter();
+  const compact = useWindowDimensions().width < 420;
   const [title, setTitle] = useState("");
   const [ingredients, setIngredients] = useState<Ingredient[]>([
     { name: "", quantity: "", unit: "" },
@@ -198,7 +200,7 @@ export default function CreateRecipeScreen() {
       {ingredients.map((ing, index) => (
         <View key={index} style={[styles.ingredientRow, { zIndex: ingredients.length - index }]}>
           <IngredientAutocomplete
-            containerStyle={styles.ingredientName}
+            containerStyle={compact ? styles.fullRow : styles.ingredientName}
             style={styles.input}
             placeholder="Ingredient"
             value={ing.name}
@@ -222,6 +224,8 @@ export default function CreateRecipeScreen() {
           {ingredients.length > 1 && (
             <Pressable
               style={styles.removeButton}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ingredient ${index + 1}`}
               onPress={() => removeIngredient(index)}
             >
               <Text style={styles.removeButtonText}>x</Text>
@@ -255,33 +259,24 @@ const styles = StyleSheet.create({
   content: {
     padding: 24,
   },
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: "#fafafa",
-  },
+  label: form.label,
+  input: { ...form.input, padding: 12 },
   ingredientRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 16,
     alignItems: "flex-start",
   },
+  fullRow: { width: "100%" },
   ingredientName: {
-    flex: 3,
+    flex: 3, minWidth: 0,
   },
   ingredientQty: {
-    flex: 1,
+    flex: 1, minWidth: 54,
   },
   ingredientUnit: {
-    flex: 1.5,
+    flex: 1.5, minWidth: 58,
   },
   removeButton: {
     width: 32,
@@ -304,19 +299,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
-  saveButton: {
-    backgroundColor: colors.green,
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  saveButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
+  saveButton: form.button,
+  buttonDisabled: form.buttonDisabled,
+  saveButtonText: form.buttonText,
 });

@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, form } from "../../components/theme";
 import { showMessage } from "../../lib/db";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -6,10 +6,8 @@ import {
   Text,
   TextInput,
   Pressable,
-  StyleSheet,
+  ScrollView,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { supabase } from "../../lib/supabase";
@@ -102,13 +100,14 @@ export default function ImportRecipeScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <Text style={styles.label}>Recipe or Pinterest URL</Text>
+    <ScrollView contentContainerStyle={form.card} automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled">
+      <Text style={form.label}>Recipe or Pinterest URL</Text>
       <TextInput
-        style={styles.input}
+        accessibilityLabel="Recipe or Pinterest URL"
+        returnKeyType="go"
+        onSubmitEditing={() => { if (!loading) void handleImport(); }}
+        style={form.input}
         placeholder="https://..."
         value={url}
         onChangeText={setUrl}
@@ -118,71 +117,25 @@ export default function ImportRecipeScreen() {
         autoFocus
         multiline={false}
       />
-      <Text style={styles.hint}>
+      <Text style={{ color: colors.muted, marginTop: 8, lineHeight: 20 }}>
         Paste a recipe URL, a Pinterest pin, or a Pinterest board URL to import all recipes at once.
       </Text>
 
       <Pressable
-        style={[styles.button, (loading || !url.trim()) && styles.buttonDisabled]}
+        accessibilityRole="button"
+        style={[form.button, (loading || !url.trim()) && form.buttonDisabled]}
         onPress={handleImport}
         disabled={loading || !url.trim()}
       >
         {loading ? (
-          <View style={styles.buttonRow}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
             <ActivityIndicator color="#fff" style={{ marginRight: 8 }} />
-            <Text style={styles.buttonText}>Scraping...</Text>
+            <Text style={form.buttonText}>Scraping...</Text>
           </View>
         ) : (
-          <Text style={styles.buttonText}>Import</Text>
+          <Text style={form.buttonText}>Import</Text>
         )}
       </Pressable>
-    </KeyboardAvoidingView>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    backgroundColor: "#fff",
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 14,
-    fontSize: 15,
-    backgroundColor: "#fafafa",
-  },
-  hint: {
-    fontSize: 13,
-    color: "#999",
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  button: {
-    backgroundColor: colors.green,
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  buttonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-});

@@ -1,5 +1,6 @@
 // Append-only scrape-output diagnosis across the public staging and production
 // transports. Disposable credentials remain in memory. No recipe is saved.
+import { webBundle } from './web-bundle.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
@@ -16,10 +17,7 @@ const origin = target === 'production'
   : 'https://pantry-staging.waltermichelin.com';
 
 async function publicConfig() {
-  const html = await (await fetch(origin)).text();
-  const asset = html.match(/src="([^"]*\/_expo\/static\/js\/web\/entry-[^"]+\.js)"/)?.[1];
-  assert(asset, `${target} application bundle missing`);
-  const bundle = await (await fetch(new URL(asset, origin))).text();
+  const bundle = await webBundle(origin);
   const projectRef = target === 'production' ? 'uyuswprxolsktmiraala' : 'fncsyvsgolbpviidmpuc';
   const database = `https://${projectRef}.supabase.co`;
   const key = bundle.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];

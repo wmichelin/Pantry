@@ -1,12 +1,11 @@
-import { colors } from "../../components/theme";
+import { form } from "../../components/theme";
 import { showMessage } from "../../lib/db";
 import { useState } from "react";
 import {
-  View,
   Text,
   TextInput,
   Pressable,
-  StyleSheet,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
@@ -91,10 +90,14 @@ export default function CreateHouseholdScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Household Name</Text>
+    <ScrollView contentContainerStyle={form.card} automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled">
+      <Text style={form.label}>Household Name</Text>
       <TextInput
-        style={styles.input}
+        accessibilityLabel="Household Name"
+        returnKeyType="go"
+        onSubmitEditing={() => { if (!loading) void handleCreate(); }}
+        style={form.input}
         placeholder='e.g. "The Michelins"'
         value={name}
         onChangeText={setName}
@@ -102,51 +105,15 @@ export default function CreateHouseholdScreen() {
       />
 
       <Pressable
-        style={[styles.button, loading && styles.buttonDisabled]}
+        accessibilityRole="button"
+        style={[form.button, loading && form.buttonDisabled]}
         onPress={handleCreate}
         disabled={loading}
       >
-        <Text style={styles.buttonText}>
+        <Text style={form.buttonText}>
           {loading ? "Creating..." : "Create Household"}
         </Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    backgroundColor: "#fff",
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 14,
-    fontSize: 16,
-    backgroundColor: "#fafafa",
-  },
-  button: {
-    backgroundColor: colors.green,
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-});

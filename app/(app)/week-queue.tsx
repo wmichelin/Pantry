@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, layout } from "../../components/theme";
 import { useState, useCallback } from "react";
 import {
   View,
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  weekLabel: { fontSize: 15, fontWeight: "600", color: "#333" },
+  weekLabel: { fontSize: 15, fontWeight: "600", color: colors.ink },
   shoppingButton: {
     backgroundColor: colors.green,
     borderRadius: 6,
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   clearWeekDisabled: { opacity: 0.6 },
   list: { padding: 16, gap: 4 },
   emptyText: {
-    color: "#999",
+    color: colors.muted,
     textAlign: "center",
     marginTop: 32,
     lineHeight: 22,
@@ -270,12 +270,12 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
   },
   recipeInfo: { flex: 1 },
-  recipeTitle: { fontSize: 16, color: "#222" },
+  recipeTitle: { fontSize: 16, color: colors.ink },
   removeText: { fontSize: 14, color: colors.danger, paddingLeft: 12 },
   confirmInline: { flexDirection: "row", alignItems: "center", gap: 10 },
-  confirmText: { fontSize: 13, color: "#333" },
+  confirmText: { fontSize: 13, color: colors.ink },
   confirmYes: { fontSize: 13, color: colors.danger, fontWeight: "600" },
-  confirmCancel: { fontSize: 13, color: "#999" },
+  confirmCancel: { fontSize: 13, color: colors.muted },
 
   confirmModalOverlay: {
     flex: 1,
@@ -284,6 +284,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   confirmModalSheet: {
+    ...layout.dialog,
     backgroundColor: "#fff",
     borderRadius: 14,
     padding: 22,
@@ -292,11 +293,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     marginBottom: 10,
-    color: "#111",
+    color: colors.ink,
   },
   confirmModalBody: {
     fontSize: 15,
-    color: "#555",
+    color: colors.muted,
     lineHeight: 22,
     marginBottom: 22,
   },
@@ -318,7 +319,7 @@ const styles = StyleSheet.create({
   confirmModalCancelText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#333",
+    color: colors.ink,
   },
   confirmModalDangerBtn: {
     backgroundColor: colors.danger,

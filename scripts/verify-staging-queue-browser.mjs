@@ -21,8 +21,20 @@ async function waitCall(method, count = 1) {
   throw new Error('Queue browser call missing: ' + method);
 }
 try {
+  await browser.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await browser.login(user);
   await browser.until("!!document.querySelector('input[placeholder=\"Search by title or ingredient…\"]')");
+  const dashboardLayout = `(() => {
+    const plan = [...document.querySelectorAll('[role=button]')].find(el => el.innerText.includes('Shopping List'));
+    const search = document.querySelector('[aria-label="Search recipes"]');
+    if (!plan || !search) return 'loading';
+    const a = plan.getBoundingClientRect(), b = search.getBoundingClientRect();
+    if (a.right > innerWidth || b.right > innerWidth) return 'overflow';
+    return a.right < b.left ? 'columns' : a.bottom < b.top ? 'stacked' : 'overlap';
+  })()`;
+  await browser.until(dashboardLayout + " === 'columns'");
+  await browser.call('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+  await browser.until(dashboardLayout + " === 'stacked'");
   await browser.fill('input[placeholder="Search by title or ingredient…"]', 'Queue Browser');
   await browser.until("document.body.innerText.includes('Queue Browser Recipe')");
   await browser.evaluate(`document.querySelector('[aria-label="Add to this week, Queue Browser Recipe"]').click()`);

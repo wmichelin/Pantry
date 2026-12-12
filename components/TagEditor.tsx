@@ -72,7 +72,7 @@ export default function TagEditor({ activeTags, suggestedTags, onChange }: Props
           value={input}
           onChangeText={setInput}
           placeholder="Add custom tag…"
-          placeholderTextColor="#aaa"
+          placeholderTextColor={colors.muted}
           returnKeyType="done"
           onSubmitEditing={addCustom}
         />
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   pill: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 13,
-    color: "#555",
+    color: colors.muted,
   },
   pillTextSelected: {
     color: "#fff",
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,

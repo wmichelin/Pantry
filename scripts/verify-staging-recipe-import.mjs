@@ -1,15 +1,13 @@
 // Staging-only public API acceptance. Credentials stay in memory and are never
 // printed. Uses isolated test identities; no administrator or production access.
+import { webBundle } from './web-bundle.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
 export const origin = 'https://pantry-staging.waltermichelin.com';
 export const database = 'https://fncsyvsgolbpviidmpuc.supabase.co';
 export async function publicKey() {
-  const html = await (await fetch(origin)).text();
-  const asset = html.match(/src="([^"]*\/_expo\/static\/js\/web\/entry-[^"]+\.js)"/)?.[1];
-  assert(asset, 'Staging bundle missing');
-  const bundle = await (await fetch(new URL(asset, origin))).text();
+  const bundle = await webBundle(origin);
   assert(bundle.includes(database), 'Bundle is not using the approved staging database');
   const key = bundle.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
   assert(key, 'Staging publishable key missing');

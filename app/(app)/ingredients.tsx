@@ -1,4 +1,4 @@
-import { colors } from "../../components/theme";
+import { colors, layout } from "../../components/theme";
 import { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -374,12 +374,12 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   container: { flex: 1, backgroundColor: "#fff" },
   content: { padding: 20, paddingBottom: 48 },
-  hint: { fontSize: 13, color: "#888", lineHeight: 18, marginBottom: 16 },
+  hint: { fontSize: 13, color: colors.muted, lineHeight: 18, marginBottom: 16 },
   addRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   addInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   seedButtonText: { color: colors.green, fontWeight: "600", fontSize: 14 },
   filterInput: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -413,8 +413,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     backgroundColor: "#fafafa",
   },
-  count: { fontSize: 12, color: "#999", marginBottom: 8, fontWeight: "600" },
-  empty: { color: "#999", textAlign: "center", marginTop: 24 },
+  count: { fontSize: 12, color: colors.muted, marginBottom: 8, fontWeight: "600" },
+  empty: { color: colors.muted, textAlign: "center", marginTop: 24 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -423,8 +423,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   rowMain: { flex: 1 },
-  rowName: { fontSize: 16, fontWeight: "600", color: "#222" },
-  rowMeta: { fontSize: 12, color: "#aaa", marginTop: 2 },
+  rowName: { fontSize: 16, fontWeight: "600", color: colors.ink },
+  rowMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
   deleteBtn: { paddingHorizontal: 12, paddingVertical: 4 },
   deleteText: { color: colors.danger, fontSize: 16, fontWeight: "600" },
   disabled: { opacity: 0.6 },
@@ -435,6 +435,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalCard: {
+    ...layout.dialog,
     backgroundColor: "#fff",
     borderRadius: 12,
     padding: 20,
@@ -443,7 +444,7 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 12 },
   modalInput: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
@@ -452,7 +453,7 @@ const styles = StyleSheet.create({
   categoryLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#666",
+    color: colors.muted,
     marginBottom: 8,
   },
   categoryList: {
@@ -468,7 +469,7 @@ const styles = StyleSheet.create({
   categoryOptionSelected: {
     backgroundColor: "#e8f4fc",
   },
-  categoryOptionText: { fontSize: 15, color: "#333" },
+  categoryOptionText: { fontSize: 15, color: colors.ink },
   categoryOptionTextSelected: { color: colors.green, fontWeight: "600" },
   modalActions: { gap: 12 },
   modalSave: {
@@ -478,5 +479,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalSaveText: { color: "#fff", fontWeight: "600", fontSize: 16 },
-  modalCancel: { textAlign: "center", color: "#999", paddingVertical: 8 },
+  modalCancel: { textAlign: "center", color: colors.muted, paddingVertical: 8 },
 });

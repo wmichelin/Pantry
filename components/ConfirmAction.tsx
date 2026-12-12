@@ -1,3 +1,4 @@
+import { colors, layout } from "./theme";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 /** Visible web/native confirmation. Failure leaves the dialog open for retry. */
@@ -58,14 +59,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 24,
   },
-  card: { backgroundColor: "white", padding: 24, borderRadius: 12, gap: 16 },
-  title: { fontSize: 18, fontWeight: "700" },
+  card: { ...layout.dialog, backgroundColor: "white", padding: 24, borderRadius: 12, gap: 16 },
+  title: { color: colors.ink, fontSize: 18, fontWeight: "700" },
   confirm: {
-    backgroundColor: "#d32f2f",
+    backgroundColor: colors.danger,
     borderRadius: 8,
     padding: 14,
     alignItems: "center",
   },
   confirmText: { color: "white", fontWeight: "600" },
-  cancel: { textAlign: "center", padding: 8 },
+  cancel: { color: colors.muted, textAlign: "center", padding: 8 },
 });

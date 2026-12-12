@@ -1,5 +1,6 @@
 // Public, append-only behavior comparison for staging and production. This
 // script never uses administrator credentials and never deletes or clears data.
+import { webBundle } from './web-bundle.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { stagingBrowser } from './staging-browser.mjs';
@@ -15,14 +16,7 @@ const origin = target === 'production'
   : 'https://pantry-staging.waltermichelin.com';
 
 async function publicConfig() {
-  const htmlResponse = await fetch(origin);
-  assert.equal(htmlResponse.status, 200, `${target} application entrypoint unavailable`);
-  const html = await htmlResponse.text();
-  const asset = html.match(/src="([^"]*\/_expo\/static\/js\/web\/entry-[^"]+\.js)"/)?.[1];
-  assert(asset, `${target} application bundle missing`);
-  const bundleResponse = await fetch(new URL(asset, origin));
-  assert.equal(bundleResponse.status, 200, `${target} application bundle unavailable`);
-  const bundle = await bundleResponse.text();
+  const bundle = await webBundle(origin);
   const projectRef = target === 'production' ? 'uyuswprxolsktmiraala' : 'fncsyvsgolbpviidmpuc';
   const database = `https://${projectRef}.supabase.co`;
   const key = bundle.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];

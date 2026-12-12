@@ -17,7 +17,7 @@ import { supabase } from "../../lib/supabase";
 import { errorMessage, showError, throwOnError } from "../../lib/db";
 import Feather from "@expo/vector-icons/Feather";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors, serif } from "../../components/theme";
+import { colors, layout, serif } from "../../components/theme";
 import { LoadError } from "../../components/LoadError";
 import TagEditor from "../../components/TagEditor";
 import { recipeAPI, stagingRecipeManagementAPIOrigin } from "../../lib/recipe-api";
@@ -167,6 +167,7 @@ export default function HouseholdScreen() {
 
   useEffect(() => {
     if (!query.trim()) {
+      setSearching(false);
       setSearchResults([]);
       setSearchError(null);
       return;
@@ -401,7 +402,7 @@ export default function HouseholdScreen() {
         onRequestClose={() => setEditingRecipe(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
+          <ScrollView style={styles.modalSheet} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Edit Tags</Text>
             {editingRecipe && (
               <Text style={styles.modalSubtitle} numberOfLines={1}>
@@ -429,7 +430,7 @@ export default function HouseholdScreen() {
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </SafeAreaView>
@@ -488,7 +489,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalSheet: {
-    alignSelf: "center", width: "100%", maxWidth: 560,
+    ...layout.sheet,
+    flexGrow: 0,
+    maxHeight: "90%",
     backgroundColor: "#fff",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
@@ -496,7 +499,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   modalTitle: { fontSize: 18, fontWeight: "700", marginBottom: 4 },
-  modalSubtitle: { fontSize: 14, color: "#888", marginBottom: 16 },
+  modalSubtitle: { fontSize: 14, color: colors.muted, marginBottom: 16 },
   modalActions: { marginTop: 24, gap: 12 },
   modalSave: {
     backgroundColor: colors.pine,
@@ -507,5 +510,5 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.6 },
   modalSaveText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   modalCancel: { alignItems: "center", paddingVertical: 8 },
-  modalCancelText: { color: "#999", fontSize: 14 },
+  modalCancelText: { color: colors.muted, fontSize: 14 },
 });

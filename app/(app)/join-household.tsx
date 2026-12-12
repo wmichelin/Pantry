@@ -1,11 +1,10 @@
-import { colors } from "../../components/theme";
+import { form } from "../../components/theme";
 import { useState } from "react";
 import {
-  View,
   Text,
   TextInput,
   Pressable,
-  StyleSheet,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth-context";
@@ -98,10 +97,14 @@ export default function JoinHouseholdScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Invite Code</Text>
+    <ScrollView contentContainerStyle={form.card} automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled">
+      <Text style={form.label}>Invite Code</Text>
       <TextInput
-        style={styles.input}
+        accessibilityLabel="Invite Code"
+        returnKeyType="go"
+        onSubmitEditing={() => { if (!loading) void handleJoin(); }}
+        style={[form.input, { fontSize: 20, letterSpacing: 4, textAlign: "center" }]}
         placeholder="Enter invite code"
         value={code}
         onChangeText={setCode}
@@ -111,53 +114,15 @@ export default function JoinHouseholdScreen() {
       />
 
       <Pressable
-        style={[styles.button, loading && styles.buttonDisabled]}
+        accessibilityRole="button"
+        style={[form.button, loading && form.buttonDisabled]}
         onPress={handleJoin}
         disabled={loading}
       >
-        <Text style={styles.buttonText}>
+        <Text style={form.buttonText}>
           {loading ? "Joining..." : "Join Household"}
         </Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    backgroundColor: "#fff",
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 14,
-    fontSize: 20,
-    backgroundColor: "#fafafa",
-    letterSpacing: 4,
-    textAlign: "center",
-  },
-  button: {
-    backgroundColor: colors.green,
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-});
