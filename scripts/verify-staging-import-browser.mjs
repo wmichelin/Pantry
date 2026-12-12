@@ -40,6 +40,8 @@ try {
   await browser.click('Try again');
   await browser.until("document.body.innerText.includes('Ingredients (2)') && !document.body.innerText.includes('Try again')");
   await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier: previewFailureScript.identifier });
+  assert(await browser.evaluate("document.body.innerText.includes('First') && document.body.innerText.includes('Second')"),
+    'Review must preview instructions before saving');
   await browser.fill('input', 'Edited imported recipe');
   await browser.evaluate(`(() => {
     const original = window.fetch;

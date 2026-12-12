@@ -1,3 +1,4 @@
+import { RecipeInstructions } from "../../components/RecipeInstructions";
 import { colors, form } from "../../components/theme";
 import { showMessage } from "../../lib/db";
 import { useEffect, useMemo, useState } from "react";
@@ -225,6 +226,8 @@ export default function ReviewRecipeScreen() {
           </View>
         ))
       )}
+
+      <RecipeInstructions instructions={scraped.instructions} preview />
 
       <View style={styles.actions}>
         <Pressable

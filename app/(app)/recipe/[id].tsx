@@ -1,3 +1,4 @@
+import { RecipeInstructions } from "../../../components/RecipeInstructions";
 import { colors, serif } from "../../../components/theme";
 import { useEffect, useState } from "react";
 import {
@@ -31,7 +32,7 @@ type Recipe = {
   servings: number | null;
   prep_time_minutes: number | null;
   cook_time_minutes: number | null;
-  instructions: string[] | null;
+  instructions: unknown;
   tags: string[] | null;
 };
 type Ingredient = {
@@ -219,16 +220,6 @@ export default function RecipeDetailScreen() {
 
   const isImported = recipe.source_type === "url" || recipe.source_type === "pinterest_pin";
 
-  const extractStepText = (step: string): string => {
-    try {
-      const parsed = JSON.parse(step);
-      if (parsed && typeof parsed.text === "string") return parsed.text;
-    } catch {}
-    const m = step.match(/['"]text['"]\s*:\s*['"](.+)/s);
-    if (m) return m[1].replace(/['"]\s*[,}]?\s*$/, "").trim();
-    return step;
-  };
-
   const formatIngredient = (ing: Ingredient) => {
     const parts: string[] = [];
     if (ing.quantity) parts.push(formatQuantity(ing.quantity));
@@ -336,17 +327,7 @@ export default function RecipeDetailScreen() {
         ))
       )}
 
-      {recipe.instructions && recipe.instructions.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Instructions</Text>
-          {recipe.instructions.map((step, i) => (
-            <View key={i} style={styles.row}>
-              <Text style={styles.stepNumber}>{i + 1}.</Text>
-              <Text style={styles.rowText}>{extractStepText(step)}</Text>
-            </View>
-          ))}
-        </>
-      )}
+      <RecipeInstructions instructions={recipe.instructions} />
 
       {confirmDelete ? (
         <View style={styles.confirmRow}>
@@ -518,13 +499,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.green,
     marginTop: 2,
-  },
-  stepNumber: {
-    fontSize: 15,
-    color: colors.green,
-    fontWeight: "600",
-    marginTop: 2,
-    minWidth: 20,
   },
   rowText: {
     fontSize: 15,
