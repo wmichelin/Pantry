@@ -1,9 +1,49 @@
 # Database Backup, Restore, and Recovery Gate
 
 Production data lives in Supabase Postgres (project ref `uyuswprxolsktmiraala`).
-Pantry creates a nightly custom-format logical dump on its backup runner and copies
-each archive to a dedicated Google Drive folder. The Drive folder is a separate
+Pantry uses custom-format logical dumps and copies each archive to a dedicated
+Google Drive folder. The Drive folder is a separate
 failure domain from the database and application host.
+
+## On-demand backup from the Mac to G5 and Drive
+
+For an approved production backup, an agent can use the existing Mac Supabase
+CLI login, local Postgres tools, G5 SSH access, and Google Drive connector. No
+permanent database password is required. This path leaves the databases, the
+existing archives, and the G5 timer configuration unchanged.
+
+1. Run `node scripts/backup-g5.mjs --preflight`. It checks that the dedicated
+   backup identity can write to the local archive directory and returns only
+   the `root_folder_id` of G5's `pantry-drive` remote. Use Drive metadata to
+   verify that exact ID belongs to the folder named `Pantry Production Backups - G5`.
+   Confirm the owner and existing backup service account are its only grants.
+   Stop on any mismatch. Do not print the ID or store it in tracked files.
+2. Run `node scripts/backup-g5.mjs --production "$VERIFIED_FOLDER_ID"` with
+   the verified ID from step 1.
+   It validates the configured G5 destination, uses a temporary read-only CLI
+   session over verified TLS, checks the archive catalog and reads the entire
+   dump without restoring it. G5 publishes the file under `/var/backups/pantry-pg`
+   only after its SHA-256 matches. The returned private local path is for the
+   Drive connector. The G5 copy alone is an incomplete backup.
+3. Check the destination for the exact archive name. If absent, upload the local
+   file using Drive `upload_file` with the returned folder ID as `parent_folder_id`.
+   Read back its metadata with `id,name,parents,size,sha256Checksum,webViewLink`.
+   Require exact name, parent, byte count and SHA-256 equality. If a file already
+   exists, verify it in place. Never overwrite it or create a duplicate.
+4. Delete only this run's private Mac transfer file and empty temporary directory,
+   including on upload failure. A transfer retry can use the G5 copy after
+   checking its hash. Report any failure to the requesting user. On success
+   record the archive name, byte count, checksum and Drive file ID. Never log
+   database contents or credentials.
+
+This path verifies a stored backup. A separate restore drill or changes to
+production require their own authorization. It does not enable unattended
+nightly scheduling or replace the alert and recovery checks below.
+
+On December 12, 2026, the on-demand path verified matching G5 and Drive
+checksums and removed the temporary Mac file. The dedicated G5 rclone OAuth
+grant returned `invalid_grant`, so this transfer used the Drive connector.
+No restore was performed.
 
 ## Recovery gate
 
